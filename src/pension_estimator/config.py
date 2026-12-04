@@ -30,6 +30,13 @@ class Config:
 def load(path: str | Path) -> Config:
     raw = tomllib.loads(Path(path).read_text(encoding="utf-8"))
     inv = raw["investment"]
+    for key, r in [("annual_return", inv["annual_return"])] + [
+        ("sensitivity_annual_returns", r) for r in inv["sensitivity_annual_returns"]
+    ]:
+        if r <= -1:
+            raise ValueError(f"{path}: investment.{key} = {r} must be greater than -1 (a -100% return)")
+    if not 0 <= inv["capital_gains_tax_rate"] < 1:
+        raise ValueError(f"{path}: investment.capital_gains_tax_rate must be in [0, 1)")
     return Config(
         rules=PensionRules(**raw["pension"]),
         investment=Investment(inv["annual_return"], inv["capital_gains_tax_rate"]),

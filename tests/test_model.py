@@ -79,7 +79,7 @@ def test_tax_applies_to_gain_only():
 
 
 def test_chord_threshold_is_asymptotically_exact():
-    r0 = RULES.earliest_always_optimal_return()
+    r0, _ = RULES.earliest_always_optimal()
     assert r0 == pytest.approx(0.065, abs=5e-4)
     d_long = np.arange(61 * MONTHS, 300 * MONTHS)
     above, _ = RULES.optimum(d_long, Investment(r0 + 0.001, 0.0))
@@ -110,3 +110,11 @@ def test_low_return_still_favours_deferral_for_long_lives():
 def test_loss_is_not_taxed():
     n = 120
     assert Investment(-0.02, 0.20315).balance_factor(n) == pytest.approx(Investment(-0.02, 0.0).balance_factor(n))
+
+
+def test_config_rejects_impossible_return(tmp_path):
+    src = (Path(__file__).parents[1] / "config/default.toml").read_text(encoding="utf-8")
+    bad = tmp_path / "bad.toml"
+    bad.write_text(src.replace("annual_return = 0.1724", "annual_return = -1.0"), encoding="utf-8")
+    with pytest.raises(ValueError, match="annual_return"):
+        load(bad)

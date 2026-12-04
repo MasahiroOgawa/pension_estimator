@@ -105,8 +105,9 @@ class PensionRules:
         later_wins = np.flatnonzero((t2 >= t1) & (d > s2))
         return float(d[later_wins[0]]) if len(later_wins) else None
 
-    def earliest_always_optimal_return(self) -> float:
-        """Annual return above which the earliest start maximises the untaxed balance at every death age.
+    def earliest_always_optimal(self) -> tuple[float, int]:
+        """Annual return above which the earliest start maximises the untaxed balance at every death age,
+        and the start (months) whose chord from the earliest start is the steepest and sets it.
 
         Equivalent to ln q >= max_s [ln r(s) - ln r(s_0)] / (s - s_0), the steepest chord of
         ln r from the earliest start s_0 (doc eq. "chord").
@@ -114,7 +115,8 @@ class PensionRules:
         s = self.feasible_starts()
         log_r = np.log(self.rate(s))
         chord = (log_r[1:] - log_r[0]) / (s[1:] - s[0])
-        return float(np.exp(MONTHS * chord.max()) - 1)
+        j = int(chord.argmax())
+        return float(np.exp(MONTHS * chord[j]) - 1), int(s[j + 1])
 
     def deferral_never_pays(self) -> tuple[float, int, int]:
         """Annual return above which every later start loses to every earlier one, and the

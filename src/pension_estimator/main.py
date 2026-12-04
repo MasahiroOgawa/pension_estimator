@@ -106,6 +106,10 @@ def page_values(cfg: Config, d: np.ndarray, s_opt: np.ndarray, t_opt: np.ndarray
     }
 
 
+def _crossing_label(cfg: Config, c: float | None) -> str:
+    return months_to_age_label(c) if c is not None else f"{cfg.crossing_horizon_age}歳まで追いつかない"
+
+
 def _return_label(r: float) -> str:
     return f"{r * 100:g}%"
 
@@ -128,7 +132,9 @@ def _finite_threshold(cfg: Config, inv: Investment, d: np.ndarray) -> float | No
     def always_earliest(r: float) -> bool:
         return bool(np.all(cfg.rules.optimum(d, replace(inv, annual_return=r))[0] == earliest))
 
-    lo, hi = 0.0, cfg.threshold_search_max_return
+    # Search at least up to the configured return, so a verdict drawn from the configured optimum
+    # can never meet a "not found" threshold.
+    lo, hi = 0.0, max(cfg.threshold_search_max_return, cfg.investment.annual_return)
     if not always_earliest(hi):
         return None
     if always_earliest(lo):
@@ -152,7 +158,7 @@ def _start_summary(rules: PensionRules, s_opt: np.ndarray) -> str:
     return f"最適開始年齢は死亡年齢に応じて {months_to_age_label(lo)}〜{months_to_age_label(hi)} の範囲"
 
 
-def _invest_texts(cfg: Config, s_inv: np.ndarray) -> dict[str, str]:
+def _invest_texts(cfg: Config, s_inv: np.ndarray, threshold: float | None) -> dict[str, str]:
     """Sentences whose truth depends on whether the configured return makes the earliest start always optimal.
 
     The branch is the optimum actually computed for the configured return; the threshold it is
@@ -173,8 +179,8 @@ def _invest_texts(cfg: Config, s_inv: np.ndarray) -> dict[str, str]:
         "InvestReason": "運用益が繰下げの増額を上回るのは寿命が短い場合で、長生きするほど繰下げが得になります。",
         "InvestStartCaption": "寿命に応じて最適開始年齢が変わります。",
         "InvestTotalCaption": "青線はすべての破線の上側の包絡線です。",
-        "InvestThresholdVerdict": f"設定した利回り {_pct(inv.annual_return)}% はこの値に届かないため、"
-        "図3の青線は寿命に応じて変わります。",
+        "InvestThresholdVerdict": f"設定した利回り {_pct(inv.annual_return)}% "
+        f"{'では' if threshold is None else 'はこの値に届かないため、'}図3の青線は寿命に応じて変わります。",
     }
 
 
@@ -187,15 +193,15 @@ def invest_values(cfg: Config, d: np.ndarray, t_spend: np.ndarray) -> dict[str, 
         ["死亡年齢", "最適開始", "最適での残高"] + [f"{a}歳開始" for a in starts] + ["運用なしの最大"],
         "th",
     )
-    rows = []
-    for a in (a for a in cfg.table_death_ages if a * MONTHS in d):
-        i = int(np.flatnonzero(d == a * MONTHS)[0])
-        fixed = [f"{rules.total(b * MONTHS, d[i], inv) / 1e4:,.0f}" for b in starts]
-        rows.append(
-            _row(
-                [f"{a}歳", months_to_age_label(s_inv[i]), f"{t_inv[i] / 1e4:,.0f}", *fixed, f"{t_spend[i] / 1e4:,.0f}"]
-            )
+    idx = [int(np.flatnonzero(d == a * MONTHS)[0]) for a in cfg.table_death_ages if a * MONTHS in d]
+    rows = [
+        _row(
+            [f"{d[i] // MONTHS}歳", months_to_age_label(s_inv[i]), f"{t_inv[i] / 1e4:,.0f}"]
+            + [f"{rules.total(b * MONTHS, d[i], inv) / 1e4:,.0f}" for b in starts]
+            + [f"{t_spend[i] / 1e4:,.0f}"]
         )
+        for i in idx
+    ]
     d_long = np.arange(d[0], cfg.crossing_horizon_age * MONTHS + 1)
     n = rules.normal_m
     pairs = {
@@ -203,15 +209,13 @@ def invest_values(cfg: Config, d: np.ndarray, t_spend: np.ndarray) -> dict[str, 
         "Mid": (n, mid_age(rules) * MONTHS),
         "Late": (n, rules.latest_start_age * MONTHS),
     }
-    crossings = {}
-    for k, (s1, s2) in pairs.items():
-        c = rules.crossing(s1, s2, d_long, inv)
-        crossings[f"InvBE{k}"] = (
-            months_to_age_label(c) if c is not None else f"{cfg.crossing_horizon_age}歳まで追いつかない"
-        )
+    crossings = {
+        f"InvBE{k}": _crossing_label(cfg, rules.crossing(s1, s2, d_long, inv)) for k, (s1, s2) in pairs.items()
+    }
     finite = _finite_threshold(cfg, inv, d)
     finite_no_tax = _finite_threshold(cfg, replace(inv, capital_gains_tax_rate=0.0), d)
     neighbour, nb_from, nb_to = rules.deferral_never_pays()
+    chord, chord_to = rules.earliest_always_optimal()
     return {
         "FundName": cfg.fund,
         "ReturnPct": _pct(inv.annual_return),
@@ -219,7 +223,9 @@ def invest_values(cfg: Config, d: np.ndarray, t_spend: np.ndarray) -> dict[str, 
         "ReturnSourceUrl": cfg.return_source_url,
         "TaxPct": _pct(inv.capital_gains_tax_rate, 3),
         "MonthlyGrowthPct": _pct(inv.monthly_growth - 1, 3),
-        "ChordThresholdPct": _pct(rules.earliest_always_optimal_return()),
+        "ChordThresholdPct": _pct(chord),
+        "ChordFrom": months_to_age_label(rules.earliest_start_age * MONTHS),
+        "ChordTo": months_to_age_label(chord_to),
         "TaxBreakdown": cfg.capital_gains_tax_breakdown,
         "NeighbourThresholdPct": _pct(neighbour),
         "NeighbourFrom": months_to_age_label(nb_from),
@@ -233,7 +239,7 @@ def invest_values(cfg: Config, d: np.ndarray, t_spend: np.ndarray) -> dict[str, 
         "SpendMaxTotal": f"{t_spend[-1] / 1e8:,.2f}",
         "SensitivityList": "、".join(_return_label(r) for r in cfg.sensitivity_annual_returns),
         **crossings,
-        **_invest_texts(cfg, s_inv),
+        **_invest_texts(cfg, s_inv, finite),
         "InvestTableHead": head,
         "InvestTableRows": "\n".join(rows),
     }

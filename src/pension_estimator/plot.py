@@ -195,7 +195,7 @@ def optimal_total(
     fixed_starts: list[int],
     inv: Investment,
 ) -> None:
-    invested = inv != SPEND
+    invested = inv.annual_return != 0
     fig, ax = plt.subplots(figsize=(6.4, 4.0))
     for a in fixed_starts:
         t = rules.total(a * MONTHS, d, inv) / MAN
@@ -224,7 +224,7 @@ def optimal_total(
     ax.set_xlabel("死亡年齢 d [歳]")
     if invested:
         ax.set_yscale("log")
-        ax.set_ylim(bottom=10)
+        ax.set_ylim(bottom=t_opt[t_opt > 0].min() / MAN * 0.8)
         ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:,.0f}"))
         ax.set_ylabel("死亡時の運用残高（税引後）[万円]")
         ax.set_ylim(top=t_opt.max() / MAN * 4)

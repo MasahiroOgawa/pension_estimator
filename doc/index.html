@@ -114,7 +114,7 @@
   <ul>
     <li>年利 {{ReturnPct}}% で運用すると、{{InvestStartSummary}}です。{{InvestReason}}</li>
     <li>{{DeathAgeMax}}歳で亡くなる場合の税引後残高は約 <b>{{InvestMaxBalance}}億円</b> になります（そのまま使う場合の最大総額は約 {{SpendMaxTotal}}億円）。</li>
-    <li>運用利回りが年 <b>{{ChordThresholdPct}}%</b> を上回ると、寿命によらず {{EarliestAge}}歳開始が最適になります（<a href="#analytic-invest">2.4</a>）。それより低い利回りを想定するなら、図3の破線のように長生きするほど繰下げが得になります。</li>
+    <li>運用利回りが年 <b>{{ChordThresholdPct}}%</b> を上回ると、寿命によらず {{EarliestAge}}歳開始が最適になります。寿命を{{DeathAgeMax}}歳までに限れば、その境目は {{FiniteThreshold}} です（<a href="#analytic-invest">2.4</a>）。それより低い利回りを想定するなら、図3の破線のように長生きするほど繰下げが得になります。</li>
   </ul>
 </div>
 
@@ -199,7 +199,7 @@ s^*(d) = \mathop{\mathrm{arg\,max}}_{s \in S}\ T(s, d), \qquad T^*(d) = T\bigl(s
   <img src="figures/fig_total_vs_start.svg" alt="いくつかの死亡年齢について、受給開始年齢と受給総額の関係">
   <figcaption><b>図6　死亡年齢を固定したときの、受給開始年齢 \(s\) と総額 \(T(s,d)\)（そのまま使う場合）。</b>
   各曲線は繰上げ側・繰下げ側の2つの山からなり、{{NormalAge}}歳の位置は谷になっています。
-  {{JumpAge}}歳で亡くなる場合（中央の曲線）は2つの山の高さが等しく、最適点（●）が左の山から右の山へ移る境目です。</figcaption>
+  {{JumpAge}}歳で亡くなる場合（「死亡 {{JumpAge}}歳」の曲線）は2つの山の高さが等しく、最適点（●）が左の山から右の山へ移る境目です。</figcaption>
 </figure>
 
 <h4>全て運用する場合</h4>
@@ -281,12 +281,12 @@ r(s)\, q^{-s} \le r(s_0)\, q^{-s_0}
 \end{equation}
 <p>が成り立てば、第1項は \(s_0\) が最大で、第2項 \(-r(s)\) も \(r\) が増加関数なので \(s_0\) で最大です。したがって<b>どの死亡年齢 \(d\) でも \(s_0\) が最適</b>です。
 逆に \(d \to \infty\) では第1項が支配的になるので、\eqref{eq:chord} は必要条件でもあります。
-\eqref{eq:chord} の右辺は \(\ln r(s)\) の \(s_0\) から引いた弦の傾きです（既定値では \(s_0\) のすぐ隣への弦が最も急です）。年率に直すと</p>
+\eqref{eq:chord} の右辺は \(\ln r(s)\) の \(s_0\) から引いた弦の傾きです（最も急なのは {{ChordFrom}} から {{ChordTo}} への弦です）。年率に直すと</p>
 \begin{equation}
 R \ \ge\ R_0 = \exp\!\Bigl(12 \max_{s \in S,\, s > s_0} \frac{\ln r(s) - \ln r(s_0)}{s - s_0}\Bigr) - 1 = {{ChordThresholdPct}}\%
 \label{eq:threshold}
 \end{equation}
-<p>です。参考までに、\eqref{eq:chord} を隣り合う開始年齢どうしに課した「どの開始年齢でも1ヶ月遅らせると損」になる条件は、隣り合う開始年齢 \(s_j < s_{j+1}\) の弦の傾きの最大値から</p>
+<p>です。参考までに、\eqref{eq:chord} を隣り合う開始年齢どうしに課した「どの開始年齢でも、次に選べる開始年齢へ遅らせると損」になる条件は、隣り合う開始年齢 \(s_j < s_{j+1}\) の弦の傾きの最大値から</p>
 \begin{equation}
 R \ \ge\ \exp\!\Bigl(12 \max_j \frac{\ln r(s_{j+1}) - \ln r(s_j)}{s_{j+1} - s_j}\Bigr) - 1 = {{NeighbourThresholdPct}}\%
 \label{eq:neighbour}
