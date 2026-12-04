@@ -23,6 +23,11 @@ class Investment:
     capital_gains_tax_rate: float = 0.0
 
     @property
+    def grows(self) -> bool:
+        """Whether payments earn a return; a zero return is numerically the same as spending."""
+        return self.annual_return != 0
+
+    @property
     def monthly_growth(self) -> float:
         return (1 + self.annual_return) ** (1 / MONTHS)
 

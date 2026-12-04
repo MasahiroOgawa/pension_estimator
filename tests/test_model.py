@@ -118,3 +118,11 @@ def test_config_rejects_impossible_return(tmp_path):
     bad.write_text(src.replace("annual_return = 0.1724", "annual_return = -1.0"), encoding="utf-8")
     with pytest.raises(ValueError, match="annual_return"):
         load(bad)
+
+
+def test_config_rejects_distributing_fund(tmp_path):
+    src = (Path(__file__).parents[1] / "config/default.toml").read_text(encoding="utf-8")
+    bad = tmp_path / "bad.toml"
+    bad.write_text(src.replace("pays_distributions = false", "pays_distributions = true"), encoding="utf-8")
+    with pytest.raises(ValueError, match="distributions"):
+        load(bad)

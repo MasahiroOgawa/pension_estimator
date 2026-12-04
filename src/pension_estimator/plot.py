@@ -38,6 +38,11 @@ def setup(font_family: str) -> None:
     )
 
 
+def death_label(d_months: float) -> str:
+    """Label of a fixed-death-age curve; the page quotes it, so both use this one formatter."""
+    return f"死亡 {round(d_months / MONTHS, 2):g}歳"
+
+
 def _save(fig, out: Path, name: str) -> None:
     fig.tight_layout()
     fig.savefig(out / f"{name}.svg")
@@ -89,7 +94,7 @@ def total_vs_start(rules: PensionRules, out: Path, death_ages_m: list[float]) ->
         k = t.argmax()
         ax.plot(s[k] / MONTHS, t[k], "o", color=c, ms=8, mec="white", mew=1.5, zorder=3, clip_on=False)
         ax.annotate(
-            f"死亡 {round(d / MONTHS, 2):g}歳",
+            death_label(d),
             (s[-1] / MONTHS, t[-1]),
             textcoords="offset points",
             xytext=(6, 2),
@@ -195,7 +200,7 @@ def optimal_total(
     fixed_starts: list[int],
     inv: Investment,
 ) -> None:
-    invested = inv.annual_return != 0
+    invested = inv.grows
     fig, ax = plt.subplots(figsize=(6.4, 4.0))
     for a in fixed_starts:
         t = rules.total(a * MONTHS, d, inv) / MAN

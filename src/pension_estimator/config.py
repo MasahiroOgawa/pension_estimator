@@ -13,6 +13,9 @@ class Config:
     fund_short: str
     return_as_of: str
     return_source_url: str
+    return_source_name: str
+    fund_official_url: str
+    fund_manager: str
     sensitivity_annual_returns: list[float]
     capital_gains_tax_breakdown: str
     death_age_min: int
@@ -35,6 +38,8 @@ def load(path: str | Path) -> Config:
     ]:
         if r <= -1:
             raise ValueError(f"{path}: investment.{key} = {r} must be greater than -1 (a -100% return)")
+    if inv["pays_distributions"]:
+        raise ValueError(f"{path}: the model taxes gains only at sale, so it needs a fund without distributions")
     if not 0 <= inv["capital_gains_tax_rate"] < 1:
         raise ValueError(f"{path}: investment.capital_gains_tax_rate must be in [0, 1)")
     return Config(
@@ -44,6 +49,9 @@ def load(path: str | Path) -> Config:
         fund_short=inv["fund_short"],
         return_as_of=inv["return_as_of"],
         return_source_url=inv["return_source_url"],
+        return_source_name=inv["return_source_name"],
+        fund_official_url=inv["fund_official_url"],
+        fund_manager=inv["fund_manager"],
         sensitivity_annual_returns=inv["sensitivity_annual_returns"],
         capital_gains_tax_breakdown=inv["capital_gains_tax_breakdown"],
         death_age_min=raw["analysis"]["death_age_min"],

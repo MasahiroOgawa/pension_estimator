@@ -24,6 +24,11 @@ fund_short = "オルカン"
 annual_return = 0.1724
 return_as_of = "2026年11月末"
 return_source_url = "https://www.nikkei.com/nkd/fund/performance/?fcode=0331418A"
+return_source_name = "日本経済新聞"
+fund_official_url = "https://emaxis.am.mufg.jp/fund/253425.html"
+fund_manager = "三菱UFJアセットマネジメント"
+# 分配金を出すファンドか。このモデルは分配金なし（売却時のみ課税）を前提とし、true は読み込み時に拒否する。
+pays_distributions = false
 # 課税口座（特定口座、NISA以外）の譲渡益課税: 所得税15% + 復興特別所得税0.315% + 住民税5%。
 # 分配金なしのファンドなので、課税は売却時（死亡時）の値上がり益にのみかかる。
 capital_gains_tax_rate = 0.20315

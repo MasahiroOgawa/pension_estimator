@@ -114,7 +114,7 @@
   <ul>
     <li>年利 {{ReturnPct}}% で運用すると、{{InvestStartSummary}}です。{{InvestReason}}</li>
     <li>{{DeathAgeMax}}歳で亡くなる場合の税引後残高は約 <b>{{InvestMaxBalance}}億円</b> になります（そのまま使う場合の最大総額は約 {{SpendMaxTotal}}億円）。</li>
-    <li>運用利回りが年 <b>{{ChordThresholdPct}}%</b> を上回ると、寿命によらず {{EarliestAge}}歳開始が最適になります。寿命を{{DeathAgeMax}}歳までに限れば、その境目は {{FiniteThreshold}} です（<a href="#analytic-invest">2.4</a>）。それより低い利回りを想定するなら、図3の破線のように長生きするほど繰下げが得になります。</li>
+    <li>運用利回りが年 <b>{{ChordThresholdPct}}%</b> を上回ると、寿命によらず {{EarliestAge}}歳開始が最適になります。寿命を{{DeathAgeMax}}歳までに限れば、{{FiniteThresholdClause}}（<a href="#analytic-invest">2.4</a>）。それより低い利回りを想定するなら、図3の破線のように長生きするほど繰下げが得になります。</li>
   </ul>
 </div>
 
@@ -127,10 +127,10 @@
 
 <figure>
   <img src="figures/fig_invest_optimal_total.svg" alt="運用する場合の、死亡年齢と死亡時の税引後残高の関係">
-  <figcaption><b>図4　全て運用する場合：最適開始年齢での死亡時の税引後残高（青）と、開始年齢を固定した場合（破線）。縦軸は対数です。</b>
+  <figcaption><b>図4　全て運用する場合：最適開始年齢での死亡時の税引後残高（青）と、開始年齢を固定した場合（破線）。{{InvestAxisNote}}</b>
   {{InvestTotalCaption}}死亡年齢ごとの値は <a href="#tables">3.2 数値表</a> にあります。</figcaption>
 </figure>
-<p class="note">{{ReturnPct}}% は{{ReturnAsOf}}までの設定来の実績で、将来の利回りを保証するものではありません。全世界株式の長期の名目リターンはこれより低いと見る考え方も多いので、図3の破線もあわせて見てください。</p>
+<p class="note">{{ReturnPct}}% は{{ReturnAsOf}}までの設定来の実績で、将来の利回りを保証するものではありません。株式の長期の名目リターンはこれより低いと見る考え方も多いので、図3の破線もあわせて見てください。</p>
 
 <!-- ============================================================ -->
 <h2 id="formulas">2. 計算式</h2>
@@ -199,7 +199,7 @@ s^*(d) = \mathop{\mathrm{arg\,max}}_{s \in S}\ T(s, d), \qquad T^*(d) = T\bigl(s
   <img src="figures/fig_total_vs_start.svg" alt="いくつかの死亡年齢について、受給開始年齢と受給総額の関係">
   <figcaption><b>図6　死亡年齢を固定したときの、受給開始年齢 \(s\) と総額 \(T(s,d)\)（そのまま使う場合）。</b>
   各曲線は繰上げ側・繰下げ側の2つの山からなり、{{NormalAge}}歳の位置は谷になっています。
-  {{JumpAge}}歳で亡くなる場合（「死亡 {{JumpAge}}歳」の曲線）は2つの山の高さが等しく、最適点（●）が左の山から右の山へ移る境目です。</figcaption>
+  {{JumpAge}}歳で亡くなる場合（「{{JumpCurveLabel}}」の曲線）は2つの山の高さが等しく、最適点（●）が左の山から右の山へ移る境目です。</figcaption>
 </figure>
 
 <h4>全て運用する場合</h4>
@@ -209,7 +209,7 @@ G(s, d) = M\, r(s) \sum_{k=1}^{n} q^{\,n-k} = M\, r(s)\, \frac{q^{\,n} - 1}{q - 
 \label{eq:gross}
 \end{equation}
 <p>です。\(q \to 1\)（運用しない）の極限で \(\frac{q^n-1}{q-1} \to n\) となり、\eqref{eq:gross} は \eqref{eq:total} に一致します。
-ファンドは分配金を出さないので、課税は売却時の値上がり益 \(G - T\)（\(T\) は \eqref{eq:total} の元本）にだけかかり、税引後残高は</p>
+ファンドは分配金を出さないものとし（分配金を出すファンドは設定の読み込み時に拒否します）、課税は売却時の値上がり益 \(G - T\)（\(T\) は \eqref{eq:total} の元本）にだけかかり、税引後残高は</p>
 \begin{equation}
 V(s, d) = G(s, d) - \tau\,\bigl(G(s, d) - T(s, d)\bigr)
 \label{eq:net}
@@ -360,8 +360,8 @@ d_{\mathrm{BE}}(s_1, s_2) = \frac{r(s_2)\, s_2 - r(s_1)\, s_1}{r(s_2) - r(s_1)}
   <li id="ref-amount"><a href="https://www.nenkin.go.jp/oshirase/taisetu/kojin/2026/202604/0401.html">日本年金機構「令和8年4月分からの年金額等について」</a> — 老齢基礎年金の満額</li>
   <li id="ref-reform"><a href="https://www.nenkin.go.jp/oshirase/topics/2022/0401.html">日本年金機構「令和4年4月から年金制度が改正されました」</a> — 繰上げ減額率 0.5%→0.4%、繰下げ上限 70歳→75歳</li>
   <li id="ref-mhlw"><a href="https://www.mhlw.go.jp/stf/nenkin_shikumi_011.html">厚生労働省「年金制度の仕組みと考え方 第11 老齢年金の繰下げ受給と繰上げ受給」</a></li>
-  <li id="ref-fund"><a href="{{ReturnSourceUrl}}">日本経済新聞「{{FundName}} 運用実績」</a> — 設定来リターン（年率）{{ReturnPct}}%（{{ReturnAsOf}}時点）</li>
-  <li id="ref-fund-official"><a href="https://emaxis.am.mufg.jp/fund/253425.html">三菱UFJアセットマネジメント「{{FundName}}」</a> — ファンド公式ページ</li>
+  <li id="ref-fund"><a href="{{ReturnSourceUrl}}">{{ReturnSourceName}}「{{FundName}} 運用実績」</a> — 設定来リターン（年率）{{ReturnPct}}%（{{ReturnAsOf}}時点）</li>
+  <li id="ref-fund-official"><a href="{{FundOfficialUrl}}">{{FundManager}}「{{FundName}}」</a> — ファンド公式ページ</li>
   <li id="ref-tax"><a href="https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1463.htm">国税庁 タックスアンサー No.1463「株式等を譲渡したときの課税（申告分離課税）」</a> — 譲渡益の税率</li>
 </ol>
 

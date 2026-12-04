@@ -92,6 +92,7 @@ def page_values(cfg: Config, d: np.ndarray, s_opt: np.ndarray, t_opt: np.ndarray
         "JumpX": f"{jump - n:.1f}",
         "JumpXY": f"{(jump - n) / MONTHS:.2f}",
         "JumpAge": f"{jump / MONTHS:.2f}",
+        "JumpCurveLabel": plot.death_label(round(jump)),
         "JumpAgeLabel": months_to_age_label(jump),
         "JumpDiscLabel": months_to_age_label(jump_disc),
         "JumpFrom": months_to_age_label(s_opt[i - 1]),
@@ -122,19 +123,23 @@ def _pct(x: float, digits: int = 2) -> str:
     return f"{x * 100:.{digits}f}"
 
 
+def _search_ceiling(cfg: Config) -> float:
+    # At least the configured return, so a verdict drawn from the configured optimum can never
+    # meet a "not found" threshold.
+    return max(cfg.threshold_search_max_return, cfg.investment.annual_return)
+
+
 def _finite_threshold(cfg: Config, inv: Investment, d: np.ndarray) -> float | None:
     """Smallest annual return at which the earliest start is optimal for every d, by bisection.
 
-    None when even threshold_search_max_return does not make it optimal everywhere.
+    None when even the search ceiling (_search_ceiling) does not make it optimal everywhere.
     """
     earliest = cfg.rules.earliest_start_age * MONTHS
 
     def always_earliest(r: float) -> bool:
         return bool(np.all(cfg.rules.optimum(d, replace(inv, annual_return=r))[0] == earliest))
 
-    # Search at least up to the configured return, so a verdict drawn from the configured optimum
-    # can never meet a "not found" threshold.
-    lo, hi = 0.0, max(cfg.threshold_search_max_return, cfg.investment.annual_return)
+    lo, hi = 0.0, _search_ceiling(cfg)
     if not always_earliest(hi):
         return None
     if always_earliest(lo):
@@ -147,7 +152,7 @@ def _finite_threshold(cfg: Config, inv: Investment, d: np.ndarray) -> float | No
 
 def _threshold_text(cfg: Config, threshold: float | None) -> str:
     if threshold is None:
-        return f"年率 {_pct(cfg.threshold_search_max_return)}% まで探しても見つからない"
+        return f"見つからない（年率 {_pct(_search_ceiling(cfg))}% まで探索）"
     return f"{_pct(threshold)}%"
 
 
@@ -168,8 +173,8 @@ def _invest_texts(cfg: Config, s_inv: np.ndarray, threshold: float | None) -> di
     e = rules.earliest_start_age
     if np.all(s_inv == e * MONTHS):
         return {
-            "InvestReason": f"繰下げで増える年金額（1年で +{rules.late_increase_per_month * 1200:g}%）より、"
-            "早く受け取って運用に回す複利の効果の方が大きいためです。",
+            "InvestReason": "繰下げで年金額が増える効果より、早く受け取って運用に回す複利の効果の方が大きいためです"
+            "（境目の利回りは 2.4 節）。",
             "InvestStartCaption": f"すべての寿命で{e}歳開始が最適です。",
             "InvestTotalCaption": f"早く始めた線ほど上にあり、どの寿命でも{e}歳開始が最大です。",
             "InvestThresholdVerdict": f"{cfg.fund}の実績 {_pct(inv.annual_return)}% はこの値以上なので、"
@@ -231,6 +236,13 @@ def invest_values(cfg: Config, d: np.ndarray, t_spend: np.ndarray) -> dict[str, 
         "NeighbourFrom": months_to_age_label(nb_from),
         "NeighbourTo": months_to_age_label(nb_to),
         "FiniteThreshold": _threshold_text(cfg, finite),
+        "FiniteThresholdClause": (
+            f"その境目は {_pct(finite)}% です" if finite is not None else f"境目は{_threshold_text(cfg, None)}です"
+        ),
+        "InvestAxisNote": "縦軸は対数です。" if inv.grows else "",
+        "ReturnSourceName": cfg.return_source_name,
+        "FundOfficialUrl": cfg.fund_official_url,
+        "FundManager": cfg.fund_manager,
         "FiniteThresholdNoTax": _threshold_text(cfg, finite_no_tax),
         "DeathAgeFirst": months_to_age_label(d[0]),
         "DeathAgeMax": str(cfg.death_age_max),
