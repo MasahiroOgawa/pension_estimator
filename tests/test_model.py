@@ -48,7 +48,8 @@ def test_interior_optimum_matches_stationary_point():
 
 def test_optimum_dominates_every_fixed_start():
     totals = RULES.total(RULES.feasible_starts()[None, :], D[:, None], SPEND)
-    assert np.all(T_OPT >= totals.max(axis=1) - 1e-9)
+    # optimum() treats totals within a relative 1e-12 as ties and takes the earliest start.
+    assert np.all(T_OPT >= totals.max(axis=1) * (1 - 1e-12))
 
 
 def test_optimum_does_not_depend_on_amount():

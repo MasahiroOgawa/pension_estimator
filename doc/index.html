@@ -81,6 +81,17 @@
 <!-- ============================================================ -->
 <h2 id="conclusion">1. 結論</h2>
 <p>受け取った年金の扱い方で答えが大きく変わるので、2つの場合に分けて示します。どちらも「何歳で亡くなるか」\(d\) を横軸にとり、その寿命のときに最も得になる受給開始年齢と、そのときに受け取れる額を描いています。</p>
+<p>想定する人は<b>{{Profile}}</b>です。{{NormalAge}}歳から受け取る場合の年金額は次の通りです<a href="#ref-amount">[3]</a>。</p>
+<table>
+  <thead><tr><th>内訳</th><th>月額 [円]</th><th>年額 [円]</th></tr></thead>
+  <tbody>
+    <tr><td>老齢基礎年金（満額）</td><td>{{BasicMonthly}}</td><td>{{BasicAnnual}}</td></tr>
+    <tr><td>老齢厚生年金</td><td>{{EmployeeMonthly}}</td><td>{{EmployeeAnnual}}</td></tr>
+    <tr><td><b>合計</b></td><td><b>{{MonthlyAmount}}</b></td><td><b>{{AnnualAmount}}</b></td></tr>
+  </tbody>
+</table>
+<p class="note">厚生年金は、厚生労働省の令和8年度モデル世帯（夫婦2人分の基礎年金＋夫の厚生年金）の額から、基礎年金2人分を引いて求めました。
+厚生年金にも基礎年金と同じ繰上げ減額率・繰下げ増額率がかかります。年金額は受給総額に掛け算で入るだけなので、最適な開始年齢は年金額によらず同じです。</p>
 
 <h3 id="spend">1.1 もらった年金をそのまま使う場合</h3>
 <div class="answer">
@@ -104,7 +115,7 @@
   <img src="figures/fig_optimal_total.svg" alt="そのまま使う場合の、死亡年齢と受給総額の関係">
   <figcaption><b>図2　そのまま使う場合：図1の最適開始年齢で受け取った受給総額 \(T^*(d)\)（青）と、開始年齢を固定した場合（破線）。</b>
   青線はすべての破線の上側の包絡線で、どの固定戦略よりも少なくなりません。
-  {{NormalAge}}歳開始時の年額は {{AnnualAmount}}円（既定値は令和8年度の老齢基礎年金満額）です。総額は年額に比例するので、厚生年金を含む人は縦軸をその比率で読み替えてください。</figcaption>
+  {{NormalAge}}歳開始時の年額は {{AnnualAmount}}円（基礎年金＋厚生年金）です。総額は年額に比例するので、年金額が違う人は縦軸をその比率で読み替えてください。</figcaption>
 </figure>
 
 <h3 id="invest">1.2 もらった年金を全て運用する場合</h3>
@@ -345,7 +356,9 @@ d_{\mathrm{BE}}(s_1, s_2) = \frac{r(s_2)\, s_2 - r(s_1)\, s_1}{r(s_2) - r(s_1)}
 <ul>
   <li>金額は名目値で、将来の年金額改定（物価・賃金スライド、マクロ経済スライド）は含みません。</li>
   <li>そのまま使う場合は、お金の時間価値（割引）を考えません。今の100万円と20年後の100万円を同じとみなします。</li>
-  <li>年金そのものにかかる所得税・住民税、社会保険料、加給年金、在職老齢年金による支給停止、遺族年金は含みません。</li>
+  <li>基礎年金と厚生年金は同じ年齢から受け取るものとします（繰上げは両方同時に行う決まりですが、繰下げは別々の年齢にできます）。</li>
+  <li>年金そのものにかかる所得税・住民税、社会保険料は含みません。年金額が大きいほどこれらが増えるため、繰下げで年額を増やしたときの手取りの増え方は額面より小さくなります。</li>
+  <li>加給年金（厚生年金を繰り下げている間は支給されず、繰り下げても増えません）、在職老齢年金による支給停止、遺族年金は含みません。</li>
   <li>年金は開始年齢に達した月の翌月分から死亡月の分まで毎月同額を受け取るものとし、偶数月の2ヶ月分まとめ払いは区別しません。</li>
   <li>運用する場合、受け取った月にすぐ全額を投資し、途中で取り崩さず、死亡時に全額売却するものとします。利回りは毎年一定とし、値動きの変動は考えません。</li>
   <li>運用利回りは基準価額ベースの実績で、信託報酬はすでに差し引かれています。課税は NISA ではない課税口座（特定口座）の譲渡益課税 {{TaxPct}}%（{{TaxBreakdown}}）<a href="#ref-tax">[8]</a>のみで、相続税は考えません。</li>
@@ -357,7 +370,7 @@ d_{\mathrm{BE}}(s_1, s_2) = \frac{r(s_2)\, s_2 - r(s_1)\, s_1}{r(s_2) - r(s_1)}
 <ol>
   <li id="ref-repo"><a href="https://github.com/MasahiroOgawa/pension_estimator">pension_estimator（GitHub）</a> — このページの計算コード・設定・再現手順</li>
   <li id="ref-kuriage"><a href="https://www.nenkin.go.jp/service/jukyu/roureinenkin/kuriage-kurisage/20140421-02.html">日本年金機構「年金の繰上げ受給・繰下げ受給」</a> — 減額率・増額率・開始可能年齢</li>
-  <li id="ref-amount"><a href="https://www.nenkin.go.jp/oshirase/taisetu/kojin/2026/202604/0401.html">日本年金機構「令和8年4月分からの年金額等について」</a> — 老齢基礎年金の満額</li>
+  <li id="ref-amount"><a href="https://www.mhlw.go.jp/stf/houdou/0000191631_00020.html">厚生労働省「令和8年度の年金額改定について」</a> — 老齢基礎年金の満額と、厚生年金のモデル世帯の年金額</li>
   <li id="ref-reform"><a href="https://www.nenkin.go.jp/oshirase/topics/2022/0401.html">日本年金機構「令和4年4月から年金制度が改正されました」</a> — 繰上げ減額率 0.5%→0.4%、繰下げ上限 70歳→75歳</li>
   <li id="ref-mhlw"><a href="https://www.mhlw.go.jp/stf/nenkin_shikumi_011.html">厚生労働省「年金制度の仕組みと考え方 第11 老齢年金の繰下げ受給と繰上げ受給」</a></li>
   <li id="ref-fund"><a href="{{ReturnSourceUrl}}">{{ReturnSourceName}}「{{FundName}} 運用実績」</a> — 設定来リターン（年率）{{ReturnPct}}%（{{ReturnAsOf}}時点）</li>
