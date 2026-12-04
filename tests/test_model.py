@@ -127,3 +127,24 @@ def test_config_rejects_distributing_fund(tmp_path):
     bad.write_text(src.replace("pays_distributions = false", "pays_distributions = true"), encoding="utf-8")
     with pytest.raises(ValueError, match="distributions"):
         load(bad)
+
+
+def test_annual_amount_keeps_the_official_basic_pension():
+    cfg = load(Path(__file__).parents[1] / "config/default.toml")
+    assert cfg.rules.annual_amount_yen == cfg.basic_annual_yen + MONTHS * cfg.employee_monthly_yen
+
+
+@pytest.mark.parametrize(
+    "old, new, error, match",
+    [
+        ("employee_monthly_yen = 96063", "employee_monthly_yen = nan", ValueError, "employee_monthly_yen"),
+        ("basic_annual_yen = 847300", 'basic_annual_yen = "847300"', TypeError, "numbers"),
+        ("basic_annual_yen = 847300", "basic_annual_yen = 847300\nannual_amount_yen = 847300", ValueError, "replaced"),
+    ],
+)
+def test_config_rejects_bad_amount(tmp_path, old, new, error, match):
+    src = (Path(__file__).parents[1] / "config/default.toml").read_text(encoding="utf-8")
+    bad = tmp_path / "bad.toml"
+    bad.write_text(src.replace(old, new), encoding="utf-8")
+    with pytest.raises(error, match=match):
+        load(bad)
