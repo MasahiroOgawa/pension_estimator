@@ -1,0 +1,95 @@
+"""Lifetime pension total as a function of start age and death age.
+
+All ages are integer months (age 65 = 780) so that the monthly
+繰上げ/繰下げ rates and the monthly payment schedule are exact.
+"""
+
+from dataclasses import dataclass
+
+import numpy as np
+
+MONTHS = 12
+
+
+@dataclass(frozen=True)
+class PensionRules:
+    annual_amount_yen: float
+    normal_start_age: int
+    early_reduction_per_month: float
+    late_increase_per_month: float
+    earliest_start_age: int
+    latest_start_age: int
+    min_deferral_months: int
+
+    @property
+    def normal_m(self) -> int:
+        return self.normal_start_age * MONTHS
+
+    @property
+    def monthly_yen(self) -> float:
+        return self.annual_amount_yen / MONTHS
+
+    def feasible_starts(self) -> np.ndarray:
+        """Start ages in months that the law allows.
+
+        Deferral shorter than ``min_deferral_months`` is not possible, so ages
+        65y1m .. 65y11m are excluded.
+        """
+        n = self.normal_m
+        early = np.arange(self.earliest_start_age * MONTHS, n)
+        late = np.arange(n + self.min_deferral_months, self.latest_start_age * MONTHS + 1)
+        return np.concatenate([early, [n], late])
+
+    def rate(self, s: np.ndarray) -> np.ndarray:
+        """Adjustment factor r(s) applied to the age-65 amount."""
+        s = np.asarray(s, dtype=float)
+        dm = s - self.normal_m
+        return np.where(dm < 0, 1 + self.early_reduction_per_month * dm, 1 + self.late_increase_per_month * dm)
+
+    def total(self, s: np.ndarray, d: np.ndarray) -> np.ndarray:
+        """Total received [yen]: paid for the months from s up to death d."""
+        s, d = np.asarray(s, dtype=float), np.asarray(d, dtype=float)
+        return self.monthly_yen * self.rate(s) * np.maximum(d - s, 0)
+
+    def optimum(self, d: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Best start age s*(d) [months] and the total T*(d) it yields.
+
+        Ties go to the earliest start. Where nothing can be received
+        (d <= earliest start) s* is NaN.
+        """
+        s = self.feasible_starts()
+        d = np.asarray(d, dtype=float)
+        t = self.total(s[None, :], d[:, None])
+        # When the stationary point falls on a half month, two adjacent months pay
+        # exactly the same; a relative tolerance keeps float rounding from picking one.
+        idx = (t >= t.max(axis=1, keepdims=True) * (1 - 1e-12)).argmax(axis=1)
+        best_t = t[np.arange(len(d)), idx]
+        best_s = np.where(best_t > 0, s[idx].astype(float), np.nan)
+        return best_s, best_t
+
+    def breakeven(self, s1: float, s2: float) -> float:
+        """Death age [months] at which starting at s1 and at s2 pay the same total."""
+        r1, r2 = self.rate(s1), self.rate(s2)
+        return float((r2 * s2 - r1 * s1) / (r2 - r1))
+
+    # Closed-form results of the continuous relaxation (doc section "解析解").
+
+    def branch_optimum(self, d: float, per_month: float) -> float:
+        """Interior stationary point (d + N - 1/k) / 2 of one branch."""
+        return (d + self.normal_m - 1 / per_month) / 2
+
+    def jump_death_age(self) -> float:
+        """Death age where the early and late branch optima pay equally: N + 1/sqrt(e*l)."""
+        return self.normal_m + 1 / np.sqrt(self.early_reduction_per_month * self.late_increase_per_month)
+
+    def corner_death_ages(self) -> tuple[float, float]:
+        """Death ages below which s*=earliest and above which s*=latest."""
+        e, l, n = self.early_reduction_per_month, self.late_increase_per_month, self.normal_m
+        lo = 2 * self.earliest_start_age * MONTHS - n + 1 / e
+        hi = 2 * self.latest_start_age * MONTHS - n + 1 / l
+        return lo, hi
+
+
+def months_to_age_label(m: float) -> str:
+    y, mo = divmod(int(round(m)), MONTHS)
+    return f"{y}歳{mo}ヶ月"

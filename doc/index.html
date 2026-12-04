@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>年金は何歳からもらうと一番得か — 死亡年齢ごとの最適受給開始年齢</title>
+<script>
+  window.MathJax = { tex: { tags: "ams" }, chtml: { scale: 0.95 } };
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js"
+        integrity="sha384-AHAnt9ZhGeHIrydA1Kp1L7FN+2UosbF7RQg6C+9Is/a7kDpQ1684C2iH2VWil6r4" crossorigin="anonymous"></script>
+<style>
+  :root { --ink: #191919; --ink-2: #666666; --rule: #e5e5e5; --accent: #257de0; --bg: #ffffff; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font-family: "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic", sans-serif;
+         line-height: 1.8; }
+  main { max-width: 820px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+  h1 { font-size: 1.6rem; line-height: 1.4; margin-bottom: .25rem; }
+  h2 { font-size: 1.25rem; border-bottom: 1px solid var(--rule); padding-bottom: .25rem; margin-top: 2.5rem; }
+  h3 { font-size: 1.05rem; margin-top: 1.75rem; }
+  .lead { color: var(--ink-2); margin-top: 0; }
+  figure { margin: 1.5rem 0; }
+  figure img { width: 100%; height: auto; display: block; }
+  figcaption { font-size: .9rem; color: var(--ink-2); margin-top: .25rem; }
+  figcaption b { color: var(--ink); }
+  table { border-collapse: collapse; width: 100%; font-size: .92rem; margin: 1rem 0; }
+  th, td { border-bottom: 1px solid var(--rule); padding: .35rem .5rem; text-align: left; }
+  th { border-bottom: 2px solid var(--ink-2); font-weight: 600; }
+  table.num td:not(:first-child), table.num th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+  .answer { border-left: 4px solid var(--accent); padding: .5rem 1rem; background: #f4f8fd; }
+  .note { font-size: .88rem; color: var(--ink-2); }
+  code { font-size: .9em; background: #f3f3f3; padding: 0 .25em; border-radius: 3px; }
+  pre { background: #f3f3f3; padding: .75rem 1rem; overflow-x: auto; border-radius: 4px; }
+  mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>年金は何歳からもらうと一番得か</h1>
+<p class="lead">日本の老齢年金（基礎年金・厚生年金）の繰上げ・繰下げを、死亡年齢ごとに比較する</p>
+
+<div class="answer">
+  <p><b>結論。</b>受給総額を最大にする受給開始年齢 \(s^*\) は「何歳まで生きるか」\(d\) だけで決まり、年金額には依存しません。</p>
+  <ul>
+    <li>{{CornerLo}}歳より前に亡くなるなら、<b>{{EarliestAge}}歳</b>（最も早い繰上げ）が最適です。</li>
+    <li>そこから {{JumpDiscLabel}} までは、最適開始年齢は {{EarliestAge}}歳から {{JumpFrom}} まで徐々に遅くなります。</li>
+    <li><b>{{JumpDiscLabel}}</b>を境に、最適開始年齢は {{JumpFrom}} から <b>{{JumpTo}}</b> へ一気に跳びます。<b>{{NormalAge}}歳ちょうどは、どの死亡年齢でも最適になりません。</b></li>
+    <li>それより長生きするなら繰下げが得になり、{{CornerHi}}歳以上なら <b>{{LatestAge}}歳</b>（最大の繰下げ）が最適です。</li>
+  </ul>
+</div>
+
+<figure>
+  <img src="figures/fig_optimal_start.svg" alt="横軸に死亡年齢、縦軸に最適受給開始年齢をとったグラフ">
+  <figcaption><b>図1　死亡年齢 \(d\) ごとの、最も得な受給開始年齢 \(s^*(d)\)。</b>
+  早く亡くなるほど早く、長く生きるほど遅く受け取るのが得になります。
+  {{JumpDiscLabel}}で繰上げ側から繰下げ側へ不連続に切り替わり、{{NormalAge}}歳付近（点線）は一度も選ばれません。</figcaption>
+</figure>
+
+<figure>
+  <img src="figures/fig_optimal_total.svg" alt="横軸に死亡年齢、縦軸に最適開始年齢での受給総額をとったグラフ">
+  <figcaption><b>図2　図1の最適開始年齢で受け取った場合の受給総額 \(T^*(d)\)（青）と、開始年齢を固定した場合（破線）。</b>
+  青線はすべての破線の上側の包絡線になっており、どの固定戦略よりも少なくはなりません。
+  {{NormalAge}}歳開始時の年額は {{AnnualAmount}}円（既定値は令和8年度の老齢基礎年金満額）です。総額は年額に比例するので、厚生年金を含む人は縦軸をその比率で読み替えてください。</figcaption>
+</figure>
+
+<h2>1. 制度：繰上げと繰下げ</h2>
+<p>老齢年金は本来{{NormalAge}}歳から受け取りますが、{{EarliestAge}}〜{{LatestAge}}歳の範囲で開始時期を月単位で選べます。早めると年金月額が一生減り、遅らせると一生増えます。</p>
+
+<table>
+  <thead><tr><th>区分</th><th>開始可能な年齢</th><th>年金月額の増減</th><th>上下限での倍率</th></tr></thead>
+  <tbody>
+    <tr><td>繰上げ</td><td>{{EarliestAge}}歳0ヶ月〜{{LastEarlyLabel}}</td><td>1ヶ月早めるごとに −{{EarlyRate}}%</td><td>{{EarliestAge}}歳開始で {{RateMin}} 倍</td></tr>
+    <tr><td>本来</td><td>{{NormalAge}}歳0ヶ月</td><td>±0%</td><td>1.00 倍</td></tr>
+    <tr><td>繰下げ</td><td>{{FirstLateLabel}}〜{{LatestAge}}歳0ヶ月</td><td>1ヶ月遅らせるごとに +{{LateRate}}%</td><td>{{LatestAge}}歳開始で {{RateMax}} 倍</td></tr>
+  </tbody>
+</table>
+<p class="note">既定値の減額率 0.4%/月は昭和37年4月2日以降生まれ（それ以前は 0.5%/月）、上限75歳は昭和27年4月2日以降生まれ（それ以前は70歳）の値です。
+繰下げは{{MinDeferralMonths}}ヶ月以上待つ必要があるため、{{DeferralGap}}の開始はできません。これらはすべて <code>config/default.toml</code> で変更できます。
+出典：<a href="https://www.nenkin.go.jp/service/jukyu/roureinenkin/kuriage-kurisage/20140421-02.html">日本年金機構「年金の繰上げ受給・繰下げ受給」</a>、
+<a href="https://www.nenkin.go.jp/oshirase/taisetu/kojin/2026/202604/0401.html">日本年金機構「令和8年4月分からの年金額等について」</a>。</p>
+
+<figure>
+  <img src="figures/fig_rate.svg" alt="受給開始年齢と年金月額の増減率の関係">
+  <figcaption><b>図3　受給開始年齢 \(s\) と増減率 \(r(s)\)。</b>
+  繰下げ側（+{{LateRate}}%/月）の傾きは繰上げ側（−{{EarlyRate}}%/月）より急です。この傾きの差が、図1の跳びと「{{NormalAge}}歳が最適にならない」ことの原因です。</figcaption>
+</figure>
+
+<h2>2. モデル</h2>
+<p>年齢はすべて<b>月単位</b>で数えます（{{NormalAge}}歳 = {{NormalM}}ヶ月）。記号は次の通りです。</p>
+<table>
+  <thead><tr><th>記号</th><th>意味</th><th>既定値</th></tr></thead>
+  <tbody>
+    <tr><td>\(s\)</td><td>受給開始年齢 [月]</td><td>{{EarliestM}}〜{{LatestM}}</td></tr>
+    <tr><td>\(d\)</td><td>死亡年齢 [月]</td><td>—</td></tr>
+    <tr><td>\(N\)</td><td>本来の受給開始年齢 [月]</td><td>{{NormalM}}（{{NormalAge}}歳）</td></tr>
+    <tr><td>\(M\)</td><td>{{NormalAge}}歳開始時の年金月額 [円]</td><td>{{MonthlyAmount}}</td></tr>
+    <tr><td>\(e\)</td><td>繰上げ減額率 [/月]</td><td>{{EarlyRate}}%</td></tr>
+    <tr><td>\(\ell\)</td><td>繰下げ増額率 [/月]</td><td>{{LateRate}}%</td></tr>
+  </tbody>
+</table>
+
+<p>開始年齢 \(s\) に対する増減率は</p>
+\begin{equation}
+r(s) = \begin{cases}
+  1 - e\,(N - s) & (s < N) \\
+  1 + \ell\,(s - N) & (s \ge N)
+\end{cases}
+\label{eq:rate}
+\end{equation}
+<p>です。開始年齢に達した月の翌月分から死亡した月の分まで、\(d - s\) ヶ月にわたって毎月 \(M\,r(s)\) を受け取るので、受給総額は</p>
+\begin{equation}
+T(s, d) = M\, r(s)\, \max(d - s,\ 0)
+\label{eq:total}
+\end{equation}
+<p>です。求めるものは、死亡年齢 \(d\) ごとに \eqref{eq:total} を最大にする開始年齢と、そのときの総額です。</p>
+\begin{equation}
+s^*(d) = \mathop{\mathrm{arg\,max}}_{s \in S}\ T(s, d), \qquad T^*(d) = T\bigl(s^*(d), d\bigr)
+\label{eq:opt}
+\end{equation}
+<p>\(S\) は制度上選べる開始年齢の集合（{{EarliestAge}}歳0ヶ月〜{{LastEarlyLabel}}、{{NormalAge}}歳0ヶ月、{{FirstLateLabel}}〜{{LatestAge}}歳0ヶ月）です。
+図1・図2は、\(d\) を1ヶ月刻みで動かしながら \(S\) のすべての月について \eqref{eq:total} を計算し、最大のものを選んで描いています。
+\eqref{eq:total} は \(M\) に比例するので、\(s^*(d)\) は年金額 \(M\) に依存しません。</p>
+
+<figure>
+  <img src="figures/fig_total_vs_start.svg" alt="いくつかの死亡年齢について、受給開始年齢と受給総額の関係">
+  <figcaption><b>図4　死亡年齢を固定したときの、受給開始年齢 \(s\) と総額 \(T(s,d)\)。</b>
+  各曲線は繰上げ側・繰下げ側の2つの山からなり、{{NormalAge}}歳の位置は谷になっています。
+  {{JumpAge}}歳で亡くなる場合（中央の曲線）は2つの山の高さが等しく、最適点（●）が左の山から右の山へ移る境目です。</figcaption>
+</figure>
+
+<h2>3. 解析解</h2>
+<p>\(s\) を連続量とみなすと、図1の形を式で説明できます。以下 \(x = d - N\)（{{NormalAge}}歳以降に生きる月数）と置きます。</p>
+
+<h3>3.1 各区間の最適点</h3>
+<p>繰上げ区間 \(s < N\) では、\eqref{eq:rate} を \eqref{eq:total} に代入して \(s\) で微分すると</p>
+\begin{equation}
+\frac{\partial T}{\partial s} = M\bigl[\, e\,(d - s) - \bigl(1 - e\,(N - s)\bigr) \bigr] = M\bigl[\, e\,(d + N) - 2 e s - 1 \bigr]
+\label{eq:dTearly}
+\end{equation}
+<p>です。二階微分は \(-2eM < 0\) なので上に凸で、\eqref{eq:dTearly} を 0 と置いた点が最大点です。繰下げ区間 \(s \ge N\) も同様に \(e\) を \(\ell\) に読み替えて、</p>
+\begin{equation}
+s_E(d) = \frac{d + N - 1/e}{2}, \qquad s_L(d) = \frac{d + N - 1/\ell}{2}
+\label{eq:stationary}
+\end{equation}
+<p>を得ます（\(1/e = {{InvE}}\)ヶ月 \(= {{InvEY}}\)年、\(1/\ell = {{InvL}}\)ヶ月 \(= {{InvLY}}\)年）。
+\eqref{eq:stationary} はどちらも傾き \(1/2\) の直線です。つまり<b>寿命が1年延びると最適開始は半年遅れる</b>、というのが図1の斜めの部分です。
+\eqref{eq:stationary} を \eqref{eq:total} に戻すと、各区間で達成できる最大総額は</p>
+\begin{equation}
+T_E^* = \frac{M\,(1 + e x)^2}{4e}, \qquad T_L^* = \frac{M\,(1 + \ell x)^2}{4\ell}
+\label{eq:peak}
+\end{equation}
+<p>です。</p>
+
+<h3>3.2 端点（{{EarliestAge}}歳と{{LatestAge}}歳）</h3>
+<p>\eqref{eq:stationary} の \(s_E\) が{{EarliestAge}}歳を下回る間は{{EarliestAge}}歳が最適で、\(s_L\) が{{LatestAge}}歳を上回れば{{LatestAge}}歳が最適です。境目の死亡年齢は \eqref{eq:stationary} を解いて</p>
+\begin{equation}
+d_{\min} = 2\cdot {{EarliestM}} - N + \frac{1}{e} \;(= {{CornerLo}}\text{歳}), \qquad
+d_{\max} = 2\cdot {{LatestM}} - N + \frac{1}{\ell} \;(= {{CornerHi}}\text{歳})
+\label{eq:corner}
+\end{equation}
+<p>です。図1の左右の水平部分がこれに当たります。</p>
+
+<h3>3.3 繰上げから繰下げへの跳び</h3>
+<p>2つの山 \eqref{eq:peak} の高さが等しくなる死亡年齢で、最適点は左の山から右の山へ移ります。\(T_E^* = T_L^*\) とおくと</p>
+\begin{equation}
+\sqrt{\ell}\,(1 + e x) = \sqrt{e}\,(1 + \ell x)
+\;\Longrightarrow\;
+x^* = \frac{1}{\sqrt{e\,\ell}} = {{JumpX}}\text{ヶ月}\;(= {{JumpXY}}\text{年})
+\label{eq:jump}
+\end{equation}
+<p>となり、死亡年齢 \(N + x^* = {{JumpAge}}\)歳（{{JumpAgeLabel}}）が境目です。このとき \eqref{eq:stationary} から、最適開始は
+\(s_E = {{JumpFromCont}}\)歳 から \(s_L = {{JumpToCont}}\)歳 へ跳びます。
+月単位で全探索した結果も、境目 {{JumpDiscLabel}}、跳びは {{JumpFrom}} → {{JumpTo}} で一致しています。</p>
+
+<h3>3.4 {{NormalAge}}歳ちょうどが最適にならない理由</h3>
+<p>{{NormalAge}}歳開始の総額は \eqref{eq:total} より \(T(N, d) = M x\) です。一方 \eqref{eq:peak} の繰下げ側の山は、相加相乗平均の不等式 \((1 + \ell x)^2 \ge 4 \ell x\) より</p>
+\begin{equation}
+T_L^* = \frac{M\,(1 + \ell x)^2}{4\ell} \ \ge\ M x = T(N, d)
+\label{eq:amgm}
+\end{equation}
+<p>を満たし、等号は \(\ell x = 1\) のときだけです。つまり繰下げ側の最適点は、{{NormalAge}}歳開始と同額以上を常に払います。
+\(s_L\) が上限を超える場合（\(d > d_{\max}\)）も、繰下げ区間の \(T\) は上に凸で \(s_L\) まで増え続けるので、上限での総額は同じ式で \(s = N\) とおいた値 \(Mx\) 以上です。
+加えて \(x < x^*\) では繰上げ側の山の方が高いので、{{NormalAge}}歳開始は常にどちらかの山に負けます。図4で{{NormalAge}}歳の位置が谷になっているのはこのためです。</p>
+
+<h2>4. 損益分岐年齢</h2>
+<p>開始年齢 \(s_1\) と \(s_2\) の総額が等しくなる死亡年齢は、\eqref{eq:total} で \(T(s_1,d) = T(s_2,d)\) とおいて解くと</p>
+\begin{equation}
+d_{\mathrm{BE}}(s_1, s_2) = \frac{r(s_2)\, s_2 - r(s_1)\, s_1}{r(s_2) - r(s_1)}
+\label{eq:breakeven}
+\end{equation}
+<p>です。{{NormalAge}}歳開始との比較を \eqref{eq:breakeven} で計算すると次のようになります。</p>
+<table>
+  <thead><tr><th>比較</th><th>損益分岐年齢</th><th>これより長生きすると得なのは</th></tr></thead>
+  <tbody>
+    <tr><td>{{EarliestAge}}歳開始 vs {{NormalAge}}歳開始</td><td>{{BEEarly}}（{{BEEarlyY}}歳）</td><td>{{NormalAge}}歳開始</td></tr>
+    <tr><td>{{MidAge}}歳開始 vs {{NormalAge}}歳開始</td><td>{{BEMid}}（{{BEMidY}}歳）</td><td>{{MidAge}}歳開始</td></tr>
+    <tr><td>{{LatestAge}}歳開始 vs {{NormalAge}}歳開始</td><td>{{BELate}}（{{BELateY}}歳）</td><td>{{LatestAge}}歳開始</td></tr>
+  </tbody>
+</table>
+<p>損益分岐は「2つの開始年齢のどちらが得か」の比較で、最適開始年齢 \eqref{eq:opt} は「すべての開始年齢の中でどれが一番得か」です。図2で、破線どうしの交点が損益分岐、青線がその全体の上側の包絡線に当たります。</p>
+
+<h2>5. 数値表</h2>
+<table class="num">
+  <thead><tr><th>死亡年齢</th><th>最適開始年齢 \(s^*\)</th><th>最適時の総額 [万円]</th><th>{{NormalAge}}歳開始の総額 [万円]</th><th>差 [万円]</th></tr></thead>
+  <tbody>
+{{OptimumTableRows}}
+  </tbody>
+</table>
+<p class="note">年額 {{AnnualAmount}}円（{{NormalAge}}歳開始時）の場合。</p>
+
+<h2>6. 前提と、このモデルに含まれないもの</h2>
+<ul>
+  <li>金額は名目値で、将来の年金額改定（物価・賃金スライド、マクロ経済スライド）は含みません。</li>
+  <li>お金の時間価値（割引）は考えません。今の100万円と20年後の100万円を同じとみなします。</li>
+  <li>税金・社会保険料、加給年金、在職老齢年金による支給停止、遺族年金は含みません。</li>
+  <li>年金は開始年齢に達した月の翌月分から死亡月の分まで毎月同額を受け取るものとし、偶数月の2ヶ月分まとめ払いは区別しません。</li>
+  <li>実際の判断では、何歳まで生きるかが事前に分からないこと、手元資金の必要性、健康状態なども重要です。この資料は「死亡年齢が分かっていたら」という仮定のもとでの比較です。</li>
+</ul>
+
+<h2>7. 再現方法</h2>
+<p>図・数値・このページはすべて <code>make</code> 一回で生成されます。設定は <code>config/default.toml</code> だけで、ここで年金額や増減率を変えると全体が再計算されます。</p>
+<pre>make        # 依存関係のインストール、計算、図とページの生成 → build/site/index.html
+make test   # 解析解と全探索の一致などを検証
+make clean</pre>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,30 @@
+# 年金受給開始年齢の最適化モデルの設定。プログラムへの引数はこのファイルのパスのみ。
+
+[pension]
+# 65歳受給開始時の年金年額 [円]。令和8年度の老齢基礎年金満額（昭和31年4月2日以降生まれ）。
+# 厚生年金を含めたい場合はその合計額を入れる。最適開始年齢 s* はこの値に依存しない。
+annual_amount_yen = 847300
+normal_start_age = 65
+# 繰上げ減額率 [/月]。昭和37年4月2日以降生まれは 0.004、それ以前は 0.005。
+early_reduction_per_month = 0.004
+# 繰下げ増額率 [/月]。
+late_increase_per_month = 0.007
+earliest_start_age = 60
+# 昭和27年4月2日以降生まれは 75、それ以前は 70。
+latest_start_age = 75
+# 繰下げは1年以上の待機が必要なので、66歳0ヶ月未満の繰下げはできない。
+min_deferral_months = 12
+
+[analysis]
+# 横軸（死亡年齢）の範囲 [歳]。月単位で評価する。
+death_age_min = 60
+death_age_max = 100
+
+[output]
+# 公開用サイト（GitHub Pages）の出力先と、本文テンプレート。
+site_dir = "build/site"
+template = "doc/index.html"
+
+[plot]
+# matplotlib に明示指定する日本語フォント（fc-list で存在を確認したもの）。
+font_family = "IPAexGothic"
