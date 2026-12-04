@@ -7,7 +7,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib import font_manager
 
-from .model import MONTHS, PensionRules, months_to_age_label
+from .model import MONTHS, SPEND, Investment, PensionRules, months_to_age_label
 
 INK = "#191919"
 INK_2 = "#666666"
@@ -36,6 +36,11 @@ def setup(font_family: str) -> None:
             "font.size": 10,
         }
     )
+
+
+def death_label(d_months: float) -> str:
+    """Label of a fixed-death-age curve; the page quotes it, so both use this one formatter."""
+    return f"死亡 {round(d_months / MONTHS, 2):g}歳"
 
 
 def _save(fig, out: Path, name: str) -> None:
@@ -82,14 +87,14 @@ def total_vs_start(rules: PensionRules, out: Path, death_ages_m: list[float]) ->
     fig, ax = plt.subplots(figsize=(6.4, 3.8))
     shades = plt.cm.Blues(np.linspace(0.4, 0.95, len(death_ages_m)))
     for d, c in zip(death_ages_m, shades):
-        t = rules.total(s, d) / MAN
+        t = rules.total(s, d, SPEND) / MAN
         early, late = s <= rules.normal_m, s > rules.normal_m
         ax.plot(s[early] / MONTHS, t[early], color=c, lw=2)
         ax.plot(s[late] / MONTHS, t[late], color=c, lw=2)
         k = t.argmax()
         ax.plot(s[k] / MONTHS, t[k], "o", color=c, ms=8, mec="white", mew=1.5, zorder=3, clip_on=False)
         ax.annotate(
-            f"死亡 {round(d / MONTHS, 2):g}歳",
+            death_label(d),
             (s[-1] / MONTHS, t[-1]),
             textcoords="offset points",
             xytext=(6, 2),
@@ -148,10 +153,57 @@ def optimal_start(rules: PensionRules, out: Path, d: np.ndarray, s_opt: np.ndarr
     _save(fig, out, "fig_optimal_start")
 
 
-def optimal_total(rules: PensionRules, out: Path, d: np.ndarray, t_opt: np.ndarray, fixed_starts: list[int]) -> None:
+def optimal_start_by_return(
+    rules: PensionRules, out: Path, d: np.ndarray, curves: list[tuple[str, np.ndarray]]
+) -> None:
+    """s*(d) for several return assumptions; the first curve is the headline one."""
+    fig, ax = plt.subplots(figsize=(6.4, 4.0))
+    ax.axhline(rules.normal_start_age, color=INK_2, lw=0.8, ls=":")
+    shades = plt.cm.Greys(np.linspace(0.75, 0.4, len(curves) - 1))
+    styles = [(SERIES_1, 3.0, "-")] + [(c, 1.2, "--") for c in shades]
+    for k, ((label, s_opt), (color, lw, ls)) in reversed(list(enumerate(zip(curves, styles)))):
+        x, y = _break_at_jumps(d / MONTHS, s_opt / MONTHS, min_jump=1.5)
+        ax.plot(x, y, color=color, lw=lw, ls=ls)
+        if k == 0:  # the headline curve is labelled inside the plot, clear of the end labels
+            ax.annotate(
+                label,
+                (d[0] / MONTHS + 1, s_opt[0] / MONTHS),
+                textcoords="offset points",
+                xytext=(0, 7),
+                fontsize=9,
+                color=INK,
+            )
+        else:
+            ax.annotate(
+                label,
+                (d[-1] / MONTHS, s_opt[-1] / MONTHS),
+                textcoords="offset points",
+                xytext=(4, 0),
+                va="center",
+                fontsize=8,
+                color=INK,
+            )
+    ax.set_xlim(right=d[-1] / MONTHS + 9)
+    ax.set_ylim(rules.earliest_start_age - 0.5, rules.latest_start_age + 1)
+    ax.set_yticks(range(rules.earliest_start_age, rules.latest_start_age + 1))
+    ax.set_xlabel("死亡年齢 d [歳]")
+    ax.set_ylabel("最も得な受給開始年齢 s*(d) [歳]")
+    _save(fig, out, "fig_invest_optimal_start")
+
+
+def optimal_total(
+    rules: PensionRules,
+    out: Path,
+    name: str,
+    d: np.ndarray,
+    t_opt: np.ndarray,
+    fixed_starts: list[int],
+    inv: Investment,
+) -> None:
+    invested = inv.grows
     fig, ax = plt.subplots(figsize=(6.4, 4.0))
     for a in fixed_starts:
-        t = rules.total(a * MONTHS, d) / MAN
+        t = rules.total(a * MONTHS, d, inv) / MAN
         ax.plot(d / MONTHS, t, color=INK_2, lw=1, ls="--")
         ax.annotate(
             f"{a}歳開始",
@@ -174,13 +226,22 @@ def optimal_total(rules: PensionRules, out: Path, d: np.ndarray, t_opt: np.ndarr
         color=INK,
     )
     ax.set_xlim(rules.earliest_start_age, d[-1] / MONTHS + 4.5)
-    ax.set_ylim(bottom=0)
     ax.set_xlabel("死亡年齢 d [歳]")
-    ax.set_ylabel("最適開始での受給総額 T*(d) [万円]")
+    if invested:
+        ax.set_yscale("log")
+        ax.set_ylim(bottom=t_opt[t_opt > 0].min() / MAN * 0.8)
+        ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:,.0f}"))
+        ax.set_ylabel("死亡時の運用残高（税引後）[万円]")
+        ax.set_ylim(top=t_opt.max() / MAN * 4)
+        sub = f"年利 {inv.annual_return:.2%}・税引後・対数軸"
+    else:
+        ax.set_ylim(bottom=0)
+        ax.set_ylabel("最適開始での受給総額 T*(d) [万円]")
+        sub = "そのまま使う（運用なし）"
     ax.set_title(
-        f"年額 {rules.annual_amount_yen / MAN:.2f}万円（{rules.normal_start_age}歳開始時）",
+        f"年額 {rules.annual_amount_yen / MAN:.2f}万円（{rules.normal_start_age}歳開始時）、{sub}",
         fontsize=9,
         color=INK_2,
         loc="left",
     )
-    _save(fig, out, "fig_optimal_total")
+    _save(fig, out, name)

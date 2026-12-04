@@ -4,11 +4,11 @@ import numpy as np
 import pytest
 
 from pension_estimator.config import load
-from pension_estimator.model import MONTHS
+from pension_estimator.model import MONTHS, SPEND, Investment
 
 RULES = load(Path(__file__).parents[1] / "config/default.toml").rules
 D = np.arange(61 * MONTHS, 100 * MONTHS + 1)
-S_OPT, T_OPT = RULES.optimum(D)
+S_OPT, T_OPT = RULES.optimum(D, SPEND)
 
 
 def test_feasible_starts_skip_short_deferral():
@@ -47,12 +47,82 @@ def test_interior_optimum_matches_stationary_point():
 
 
 def test_optimum_dominates_every_fixed_start():
-    totals = RULES.total(RULES.feasible_starts()[None, :], D[:, None])
+    totals = RULES.total(RULES.feasible_starts()[None, :], D[:, None], SPEND)
     assert np.all(T_OPT >= totals.max(axis=1) - 1e-9)
 
 
 def test_optimum_does_not_depend_on_amount():
     from dataclasses import replace
 
-    s2, _ = replace(RULES, annual_amount_yen=RULES.annual_amount_yen * 3).optimum(D)
+    s2, _ = replace(RULES, annual_amount_yen=RULES.annual_amount_yen * 3).optimum(D, SPEND)
     assert np.array_equal(S_OPT, s2)
+
+
+def test_zero_return_reproduces_spending():
+    s = RULES.feasible_starts()
+    assert np.allclose(
+        RULES.total(s[None, :], D[:, None], Investment(0.0, 0.3)), RULES.total(s[None, :], D[:, None], SPEND)
+    )
+
+
+def test_balance_factor_matches_month_by_month_compounding():
+    inv = Investment(0.05, 0.0)
+    q, n = inv.monthly_growth, 37
+    assert inv.balance_factor(n) == pytest.approx(sum(q ** (n - k) for k in range(1, n + 1)))
+
+
+def test_tax_applies_to_gain_only():
+    inv = Investment(0.05, 0.2)
+    n = 120
+    gross = Investment(0.05, 0.0).balance_factor(n)
+    assert inv.balance_factor(n) == pytest.approx(gross - 0.2 * (gross - n))
+
+
+def test_chord_threshold_is_asymptotically_exact():
+    r0, _ = RULES.earliest_always_optimal()
+    assert r0 == pytest.approx(0.065, abs=5e-4)
+    d_long = np.arange(61 * MONTHS, 300 * MONTHS)
+    above, _ = RULES.optimum(d_long, Investment(r0 + 0.001, 0.0))
+    below, _ = RULES.optimum(d_long, Investment(r0 - 0.001, 0.0))
+    assert np.all(above == RULES.earliest_start_age * MONTHS)
+    assert not np.all(below == RULES.earliest_start_age * MONTHS)
+
+
+def test_neighbour_threshold_is_one_year_of_deferral():
+    # With the default rules the steepest neighbour chord is the deferral gap: (1+R)^(m/12) = 1 + m*l.
+    rate, s_from, s_to = RULES.deferral_never_pays()
+    m = RULES.min_deferral_months
+    assert (s_from, s_to) == (RULES.normal_m, RULES.normal_m + m)
+    assert rate == pytest.approx((1 + m * RULES.late_increase_per_month) ** (MONTHS / m) - 1)
+
+
+def test_high_return_makes_earliest_start_optimal_everywhere():
+    s_opt, _ = RULES.optimum(D, Investment(0.17, 0.20315))
+    assert np.all(s_opt == RULES.earliest_start_age * MONTHS)
+
+
+def test_low_return_still_favours_deferral_for_long_lives():
+    s_opt, _ = RULES.optimum(D, Investment(0.03, 0.20315))
+    assert s_opt[0] == RULES.earliest_start_age * MONTHS
+    assert s_opt[-1] > RULES.normal_m
+
+
+def test_loss_is_not_taxed():
+    n = 120
+    assert Investment(-0.02, 0.20315).balance_factor(n) == pytest.approx(Investment(-0.02, 0.0).balance_factor(n))
+
+
+def test_config_rejects_impossible_return(tmp_path):
+    src = (Path(__file__).parents[1] / "config/default.toml").read_text(encoding="utf-8")
+    bad = tmp_path / "bad.toml"
+    bad.write_text(src.replace("annual_return = 0.1724", "annual_return = -1.0"), encoding="utf-8")
+    with pytest.raises(ValueError, match="annual_return"):
+        load(bad)
+
+
+def test_config_rejects_distributing_fund(tmp_path):
+    src = (Path(__file__).parents[1] / "config/default.toml").read_text(encoding="utf-8")
+    bad = tmp_path / "bad.toml"
+    bad.write_text(src.replace("pays_distributions = false", "pays_distributions = true"), encoding="utf-8")
+    with pytest.raises(ValueError, match="distributions"):
+        load(bad)

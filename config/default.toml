@@ -15,10 +15,41 @@ latest_start_age = 75
 # 繰下げは1年以上の待機が必要なので、66歳0ヶ月未満の繰下げはできない。
 min_deferral_months = 12
 
+[investment]
+# 受け取った年金を毎月すぐ投資信託に入れ、死亡時に全額売却する場合の運用条件。
+fund = "eMAXIS Slim 全世界株式（オール・カントリー）"
+# 図の凡例に使う短い名前。
+fund_short = "オルカン"
+# 設定来リターン(年率)。日本経済新聞の公表値（2026年11月末時点、設定日 2018年10月31日）。
+annual_return = 0.1724
+return_as_of = "2026年11月末"
+return_source_url = "https://www.nikkei.com/nkd/fund/performance/?fcode=0331418A"
+return_source_name = "日本経済新聞"
+fund_official_url = "https://emaxis.am.mufg.jp/fund/253425.html"
+fund_manager = "三菱UFJアセットマネジメント"
+# 分配金を出すファンドか。このモデルは分配金なし（売却時のみ課税）を前提とし、true は読み込み時に拒否する。
+pays_distributions = false
+# 課税口座（特定口座、NISA以外）の譲渡益課税: 所得税15% + 復興特別所得税0.315% + 住民税5%。
+# 分配金なしのファンドなので、課税は売却時（死亡時）の値上がり益にのみかかる。
+capital_gains_tax_rate = 0.20315
+# ページに表示する税率の内訳。
+capital_gains_tax_breakdown = "所得税15%＋復興特別所得税0.315%＋住民税5%"
+# 運用利回りを変えた場合の感度分析 [年率]。
+sensitivity_annual_returns = [0.02, 0.04, 0.06]
+
 [analysis]
 # 横軸（死亡年齢）の範囲 [歳]。月単位で評価する。
 death_age_min = 60
 death_age_max = 100
+# 数値表に載せる死亡年齢 [歳]。
+table_death_ages = [65, 70, 75, 78, 80, 81, 83, 85, 88, 90, 95, 100]
+# 図6（死亡年齢を固定した総額の曲線）に描く死亡年齢 [歳]。跳びが起きる死亡年齢の曲線は自動で加える。
+example_death_ages = [75, 85, 90, 95]
+# 運用する場合の損益分岐を探す死亡年齢の上限 [歳]。
+crossing_horizon_age = 120
+# 「全ての死亡年齢で最早開始が最適」になる最小利回りを二分探索する上限 [年率] と許容誤差。
+threshold_search_max_return = 0.20
+threshold_tolerance = 0.00001
 
 [output]
 # 公開用サイト（GitHub Pages）の出力先と、本文テンプレート。
