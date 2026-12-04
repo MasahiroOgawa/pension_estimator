@@ -15,6 +15,21 @@ latest_start_age = 75
 # 繰下げは1年以上の待機が必要なので、66歳0ヶ月未満の繰下げはできない。
 min_deferral_months = 12
 
+[investment]
+# 受け取った年金を毎月すぐ投資信託に入れ、死亡時に全額売却する場合の運用条件。
+fund = "eMAXIS Slim 全世界株式（オール・カントリー）"
+# 図の凡例に使う短い名前。
+fund_short = "オルカン"
+# 設定来リターン(年率)。日本経済新聞の公表値（2026年11月末時点、設定日 2018年10月31日）。
+annual_return = 0.1724
+return_as_of = "2026年11月末"
+return_source_url = "https://www.nikkei.com/nkd/fund/performance/?fcode=0331418A"
+# 課税口座（特定口座、NISA以外）の譲渡益課税: 所得税15% + 復興特別所得税0.315% + 住民税5%。
+# 分配金なしのファンドなので、課税は売却時（死亡時）の値上がり益にのみかかる。
+capital_gains_tax_rate = 0.20315
+# 運用利回りを変えた場合の感度分析 [年率]。
+sensitivity_annual_returns = [0.02, 0.04, 0.06]
+
 [analysis]
 # 横軸（死亡年齢）の範囲 [歳]。月単位で評価する。
 death_age_min = 60

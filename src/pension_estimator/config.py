@@ -2,12 +2,18 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
-from .model import PensionRules
+from .model import Investment, PensionRules
 
 
 @dataclass(frozen=True)
 class Config:
     rules: PensionRules
+    investment: Investment
+    fund: str
+    fund_short: str
+    return_as_of: str
+    return_source_url: str
+    sensitivity_annual_returns: list[float]
     death_age_min: int
     death_age_max: int
     site_dir: Path
@@ -17,8 +23,15 @@ class Config:
 
 def load(path: str | Path) -> Config:
     raw = tomllib.loads(Path(path).read_text(encoding="utf-8"))
+    inv = raw["investment"]
     return Config(
         rules=PensionRules(**raw["pension"]),
+        investment=Investment(inv["annual_return"], inv["capital_gains_tax_rate"]),
+        fund=inv["fund"],
+        fund_short=inv["fund_short"],
+        return_as_of=inv["return_as_of"],
+        return_source_url=inv["return_source_url"],
+        sensitivity_annual_returns=inv["sensitivity_annual_returns"],
         death_age_min=raw["analysis"]["death_age_min"],
         death_age_max=raw["analysis"]["death_age_max"],
         site_dir=Path(raw["output"]["site_dir"]),

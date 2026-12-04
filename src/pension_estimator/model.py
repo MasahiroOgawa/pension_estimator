@@ -12,6 +12,32 @@ MONTHS = 12
 
 
 @dataclass(frozen=True)
+class Investment:
+    """What happens to each monthly payment: kept as cash (annual_return=0) or invested.
+
+    Payments go into an accumulating fund the month they arrive and the whole balance
+    is sold at death; tax applies to the gain at that sale only.
+    """
+
+    annual_return: float = 0.0
+    capital_gains_tax_rate: float = 0.0
+
+    @property
+    def monthly_growth(self) -> float:
+        return (1 + self.annual_return) ** (1 / MONTHS)
+
+    def balance_factor(self, n: np.ndarray) -> np.ndarray:
+        """After-tax balance after n monthly payments of 1 yen (eq. FV and tax in the doc)."""
+        n = np.maximum(np.asarray(n, dtype=float), 0)
+        q = self.monthly_growth
+        gross = n if q == 1 else (q**n - 1) / (q - 1)
+        return gross - self.capital_gains_tax_rate * (gross - n)
+
+
+SPEND = Investment()
+
+
+@dataclass(frozen=True)
 class PensionRules:
     annual_amount_yen: float
     normal_start_age: int
@@ -46,12 +72,12 @@ class PensionRules:
         dm = s - self.normal_m
         return np.where(dm < 0, 1 + self.early_reduction_per_month * dm, 1 + self.late_increase_per_month * dm)
 
-    def total(self, s: np.ndarray, d: np.ndarray) -> np.ndarray:
-        """Total received [yen]: paid for the months from s up to death d."""
+    def total(self, s: np.ndarray, d: np.ndarray, inv: Investment = SPEND) -> np.ndarray:
+        """Value at death [yen] of the payments for the months from s up to death d."""
         s, d = np.asarray(s, dtype=float), np.asarray(d, dtype=float)
-        return self.monthly_yen * self.rate(s) * np.maximum(d - s, 0)
+        return self.monthly_yen * self.rate(s) * inv.balance_factor(d - s)
 
-    def optimum(self, d: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    def optimum(self, d: np.ndarray, inv: Investment = SPEND) -> tuple[np.ndarray, np.ndarray]:
         """Best start age s*(d) [months] and the total T*(d) it yields.
 
         Ties go to the earliest start. Where nothing can be received
@@ -59,7 +85,7 @@ class PensionRules:
         """
         s = self.feasible_starts()
         d = np.asarray(d, dtype=float)
-        t = self.total(s[None, :], d[:, None])
+        t = self.total(s[None, :], d[:, None], inv)
         # When the stationary point falls on a half month, two adjacent months pay
         # exactly the same; a relative tolerance keeps float rounding from picking one.
         idx = (t >= t.max(axis=1, keepdims=True) * (1 - 1e-12)).argmax(axis=1)
@@ -71,6 +97,29 @@ class PensionRules:
         """Death age [months] at which starting at s1 and at s2 pay the same total."""
         r1, r2 = self.rate(s1), self.rate(s2)
         return float((r2 * s2 - r1 * s1) / (r2 - r1))
+
+    def crossing(self, s1: float, s2: float, d: np.ndarray, inv: Investment) -> float | None:
+        """First death age [months] in d from which starting at s2 > s1 is worth at least s1, or None."""
+        t1, t2 = self.total(s1, d, inv), self.total(s2, d, inv)
+        later_wins = np.flatnonzero((t2 >= t1) & (d > s2))
+        return float(d[later_wins[0]]) if len(later_wins) else None
+
+    def earliest_always_optimal_return(self) -> float:
+        """Annual return above which the earliest start maximises the untaxed balance at every death age.
+
+        Equivalent to ln q >= max_s [ln r(s) - ln r(s_0)] / (s - s_0), the steepest chord of
+        ln r from the earliest start s_0 (doc eq. "chord").
+        """
+        s = self.feasible_starts()
+        log_r = np.log(self.rate(s))
+        chord = (log_r[1:] - log_r[0]) / (s[1:] - s[0])
+        return float(np.exp(MONTHS * chord.max()) - 1)
+
+    def deferral_never_pays_return(self) -> float:
+        """Annual return above which every later start loses to every earlier one: steepest neighbour chord."""
+        s = self.feasible_starts()
+        log_r = np.log(self.rate(s))
+        return float(np.exp(MONTHS * (np.diff(log_r) / np.diff(s)).max()) - 1)
 
     # Closed-form results of the continuous relaxation (doc section "解析解").
 

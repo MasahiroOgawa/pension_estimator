@@ -4,6 +4,7 @@
 
 - 図1：横軸 = 死亡年齢、縦軸 = 最も得な受給開始年齢
 - 図2：横軸 = 死亡年齢、縦軸 = その開始年齢での受給総額
+- 図3・図4：受け取った年金を全て投資信託（既定は eMAXIS Slim 全世界株式（オール・カントリー）、課税口座）で運用した場合の同じ2つのグラフ
 
 数式と解説は `doc/index.html`（テンプレート）から生成されるページにある。`main` に push すると GitHub Actions がビルドして GitHub Pages に公開する。
 
@@ -22,8 +23,8 @@ make clean
 
 | パス | 内容 |
 |---|---|
-| `config/default.toml` | 唯一の設定（年金額・増減率・開始年齢の範囲・出力先）。プログラムの引数はこのパスのみ |
-| `src/pension_estimator/model.py` | 増減率・受給総額・最適開始年齢・損益分岐・解析解 |
+| `config/default.toml` | 唯一の設定（年金額・増減率・開始年齢の範囲、運用利回り・譲渡益税率・感度分析の利回り、出力先）。プログラムの引数はこのパスのみ |
+| `src/pension_estimator/model.py` | 増減率・受給総額（そのまま使う／運用する）・最適開始年齢・損益分岐・解析解 |
 | `src/pension_estimator/plot.py` | 図（SVG と PNG） |
 | `src/pension_estimator/main.py` | 計算し、図と数値をテンプレートに差し込んでサイトを生成 |
 | `doc/index.html` | 解説ページのテンプレート。`{{名前}}` は計算値で置換される |
