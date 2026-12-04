@@ -12,11 +12,8 @@ import numpy as np
 
 from . import plot
 from .config import Config, load
-from .model import MONTHS, Investment, PensionRules, months_to_age_label
+from .model import MONTHS, SPEND, Investment, PensionRules, months_to_age_label
 
-TABLE_DEATH_AGES = [65, 70, 75, 78, 80, 81, 83, 85, 88, 90, 95, 100]
-CROSSING_HORIZON_AGE = 120
-THRESHOLD_GRID = np.arange(0, 0.2001, 0.001)
 PLACEHOLDER = re.compile(r"\{\{(\w+)\}\}")
 
 
@@ -41,11 +38,12 @@ def mid_age(rules: PensionRules) -> int:
     return mid[0] if mid else rules.latest_start_age
 
 
-def _table_rows(rules: PensionRules, d: np.ndarray, s_opt: np.ndarray, t_opt: np.ndarray) -> str:
+def _table_rows(cfg: Config, d: np.ndarray, s_opt: np.ndarray, t_opt: np.ndarray) -> str:
+    rules = cfg.rules
     rows = []
-    for a in (a for a in TABLE_DEATH_AGES if a * MONTHS in d):
+    for a in (a for a in cfg.table_death_ages if a * MONTHS in d):
         i = int(np.flatnonzero(d == a * MONTHS)[0])
-        t65 = rules.total(rules.normal_m, d[i])
+        t65 = rules.total(rules.normal_m, d[i], SPEND)
         cells = [
             f"{a}歳",
             months_to_age_label(s_opt[i]),
@@ -57,8 +55,9 @@ def _table_rows(rules: PensionRules, d: np.ndarray, s_opt: np.ndarray, t_opt: np
     return "\n".join(rows)
 
 
-def page_values(rules: PensionRules, d: np.ndarray, s_opt: np.ndarray, t_opt: np.ndarray) -> dict[str, str]:
+def page_values(cfg: Config, d: np.ndarray, s_opt: np.ndarray, t_opt: np.ndarray) -> dict[str, str]:
     """Every number the page quotes, so text, table and figures come from one computation."""
+    rules = cfg.rules
     n = rules.normal_m
     e, l = rules.early_reduction_per_month, rules.late_increase_per_month
     lo, hi = rules.corner_death_ages()
@@ -103,8 +102,12 @@ def page_values(rules: PensionRules, d: np.ndarray, s_opt: np.ndarray, t_opt: np
         "CornerHi": f"{hi / MONTHS:.2f}",
         **{f"BE{k}": months_to_age_label(m) for k, m in be.items()},
         **{f"BE{k}Y": f"{m / MONTHS:.2f}" for k, m in be.items()},
-        "OptimumTableRows": _table_rows(rules, d, s_opt, t_opt),
+        "OptimumTableRows": _table_rows(cfg, d, s_opt, t_opt),
     }
+
+
+def _return_label(r: float) -> str:
+    return f"{r * 100:g}%"
 
 
 def _row(cells: list[str], tag: str = "td") -> str:
@@ -115,14 +118,31 @@ def _pct(x: float, digits: int = 2) -> str:
     return f"{x * 100:.{digits}f}"
 
 
-def _finite_threshold(rules: PensionRules, inv: Investment, d: np.ndarray) -> float | None:
-    """Smallest annual return on THRESHOLD_GRID at which the earliest start is optimal for every d."""
-    earliest = rules.earliest_start_age * MONTHS
-    for r in THRESHOLD_GRID:
-        s_opt, _ = rules.optimum(d, replace(inv, annual_return=float(r)))
-        if np.all(s_opt == earliest):
-            return float(r)
-    return None
+def _finite_threshold(cfg: Config, inv: Investment, d: np.ndarray) -> float | None:
+    """Smallest annual return at which the earliest start is optimal for every d, by bisection.
+
+    None when even threshold_search_max_return does not make it optimal everywhere.
+    """
+    earliest = cfg.rules.earliest_start_age * MONTHS
+
+    def always_earliest(r: float) -> bool:
+        return bool(np.all(cfg.rules.optimum(d, replace(inv, annual_return=r))[0] == earliest))
+
+    lo, hi = 0.0, cfg.threshold_search_max_return
+    if not always_earliest(hi):
+        return None
+    if always_earliest(lo):
+        return lo
+    while hi - lo > cfg.threshold_tolerance:
+        mid = (lo + hi) / 2
+        lo, hi = (lo, mid) if always_earliest(mid) else (mid, hi)
+    return hi
+
+
+def _threshold_text(cfg: Config, threshold: float | None) -> str:
+    if threshold is None:
+        return f"年率 {_pct(cfg.threshold_search_max_return)}% まで探しても見つからない"
+    return f"{_pct(threshold)}%"
 
 
 def _start_summary(rules: PensionRules, s_opt: np.ndarray) -> str:
@@ -133,7 +153,11 @@ def _start_summary(rules: PensionRules, s_opt: np.ndarray) -> str:
 
 
 def _invest_texts(cfg: Config, s_inv: np.ndarray) -> dict[str, str]:
-    """Sentences whose truth depends on whether the configured return makes the earliest start always optimal."""
+    """Sentences whose truth depends on whether the configured return makes the earliest start always optimal.
+
+    The branch is the optimum actually computed for the configured return; the threshold it is
+    compared with is the bisection result, which is consistent with it by construction.
+    """
     rules, inv = cfg.rules, cfg.investment
     e = rules.earliest_start_age
     if np.all(s_inv == e * MONTHS):
@@ -142,13 +166,14 @@ def _invest_texts(cfg: Config, s_inv: np.ndarray) -> dict[str, str]:
             "早く受け取って運用に回す複利の効果の方が大きいためです。",
             "InvestStartCaption": f"すべての寿命で{e}歳開始が最適です。",
             "InvestTotalCaption": f"早く始めた線ほど上にあり、どの寿命でも{e}歳開始が最大です。",
-            "InvestThresholdVerdict": f"{cfg.fund}の実績 {_pct(inv.annual_return)}% はこれを上回るため、図3の青線は{e}歳で一定です。",
+            "InvestThresholdVerdict": f"{cfg.fund}の実績 {_pct(inv.annual_return)}% はこの値以上なので、"
+            f"図3の青線は{e}歳で一定です。",
         }
     return {
         "InvestReason": "運用益が繰下げの増額を上回るのは寿命が短い場合で、長生きするほど繰下げが得になります。",
         "InvestStartCaption": "寿命に応じて最適開始年齢が変わります。",
         "InvestTotalCaption": "青線はすべての破線の上側の包絡線です。",
-        "InvestThresholdVerdict": f"設定した利回り {_pct(inv.annual_return)}% はこれを下回るため、"
+        "InvestThresholdVerdict": f"設定した利回り {_pct(inv.annual_return)}% はこの値に届かないため、"
         "図3の青線は寿命に応じて変わります。",
     }
 
@@ -163,7 +188,7 @@ def invest_values(cfg: Config, d: np.ndarray, t_spend: np.ndarray) -> dict[str, 
         "th",
     )
     rows = []
-    for a in (a for a in TABLE_DEATH_AGES if a * MONTHS in d):
+    for a in (a for a in cfg.table_death_ages if a * MONTHS in d):
         i = int(np.flatnonzero(d == a * MONTHS)[0])
         fixed = [f"{rules.total(b * MONTHS, d[i], inv) / 1e4:,.0f}" for b in starts]
         rows.append(
@@ -171,7 +196,7 @@ def invest_values(cfg: Config, d: np.ndarray, t_spend: np.ndarray) -> dict[str, 
                 [f"{a}歳", months_to_age_label(s_inv[i]), f"{t_inv[i] / 1e4:,.0f}", *fixed, f"{t_spend[i] / 1e4:,.0f}"]
             )
         )
-    d_long = np.arange(d[0], CROSSING_HORIZON_AGE * MONTHS + 1)
+    d_long = np.arange(d[0], cfg.crossing_horizon_age * MONTHS + 1)
     n = rules.normal_m
     pairs = {
         "Early": (rules.earliest_start_age * MONTHS, n),
@@ -182,10 +207,11 @@ def invest_values(cfg: Config, d: np.ndarray, t_spend: np.ndarray) -> dict[str, 
     for k, (s1, s2) in pairs.items():
         c = rules.crossing(s1, s2, d_long, inv)
         crossings[f"InvBE{k}"] = (
-            months_to_age_label(c) if c is not None else f"{CROSSING_HORIZON_AGE}歳まで追いつかない"
+            months_to_age_label(c) if c is not None else f"{cfg.crossing_horizon_age}歳まで追いつかない"
         )
-    finite = _finite_threshold(rules, inv, d)
-    finite_no_tax = _finite_threshold(rules, replace(inv, capital_gains_tax_rate=0.0), d)
+    finite = _finite_threshold(cfg, inv, d)
+    finite_no_tax = _finite_threshold(cfg, replace(inv, capital_gains_tax_rate=0.0), d)
+    neighbour, nb_from, nb_to = rules.deferral_never_pays()
     return {
         "FundName": cfg.fund,
         "ReturnPct": _pct(inv.annual_return),
@@ -194,14 +220,18 @@ def invest_values(cfg: Config, d: np.ndarray, t_spend: np.ndarray) -> dict[str, 
         "TaxPct": _pct(inv.capital_gains_tax_rate, 3),
         "MonthlyGrowthPct": _pct(inv.monthly_growth - 1, 3),
         "ChordThresholdPct": _pct(rules.earliest_always_optimal_return()),
-        "NeighbourThresholdPct": _pct(rules.deferral_never_pays_return()),
-        "FiniteThresholdPct": _pct(finite, 1) if finite is not None else "—",
-        "FiniteThresholdNoTaxPct": _pct(finite_no_tax, 1) if finite_no_tax is not None else "—",
+        "TaxBreakdown": cfg.capital_gains_tax_breakdown,
+        "NeighbourThresholdPct": _pct(neighbour),
+        "NeighbourFrom": months_to_age_label(nb_from),
+        "NeighbourTo": months_to_age_label(nb_to),
+        "FiniteThreshold": _threshold_text(cfg, finite),
+        "FiniteThresholdNoTax": _threshold_text(cfg, finite_no_tax),
+        "DeathAgeFirst": months_to_age_label(d[0]),
         "DeathAgeMax": str(cfg.death_age_max),
         "InvestStartSummary": _start_summary(rules, s_inv),
         "InvestMaxBalance": f"{t_inv[-1] / 1e8:,.1f}",
         "SpendMaxTotal": f"{t_spend[-1] / 1e8:,.2f}",
-        "SensitivityList": "、".join(f"{r:.0%}" for r in cfg.sensitivity_annual_returns),
+        "SensitivityList": "、".join(_return_label(r) for r in cfg.sensitivity_annual_returns),
         **crossings,
         **_invest_texts(cfg, s_inv),
         "InvestTableHead": head,
@@ -226,7 +256,7 @@ def main() -> None:
     print(f"investment: {cfg.fund}, {cfg.investment} (return as of {cfg.return_as_of})")
 
     d = np.arange(cfg.death_age_min * MONTHS, cfg.death_age_max * MONTHS + 1)
-    s_opt, t_opt = rules.optimum(d)
+    s_opt, t_opt = rules.optimum(d, SPEND)
     keep = ~np.isnan(s_opt)
     d, s_opt, t_opt = d[keep], s_opt[keep], t_opt[keep]
     jump_disc = _discrete_jump(d, s_opt, rules.normal_m)
@@ -235,23 +265,22 @@ def main() -> None:
     fig_dir.mkdir(parents=True, exist_ok=True)
     plot.setup(cfg.font_family)
     plot.rate(rules, fig_dir)
-    plot.total_vs_start(
-        rules, fig_dir, [75 * MONTHS, round(rules.jump_death_age()), 85 * MONTHS, 90 * MONTHS, 95 * MONTHS]
-    )
+    examples = sorted({a * MONTHS for a in cfg.example_death_ages} | {round(rules.jump_death_age())})
+    plot.total_vs_start(rules, fig_dir, examples)
     plot.optimal_start(rules, fig_dir, d, s_opt, jump_disc)
-    plot.optimal_total(rules, fig_dir, "fig_optimal_total", d, t_opt, fixed_starts(rules))
+    plot.optimal_total(rules, fig_dir, "fig_optimal_total", d, t_opt, fixed_starts(rules), SPEND)
 
     s_inv, t_inv = rules.optimum(d, cfg.investment)
     curves = [(f"{cfg.investment.annual_return:.2%}（{cfg.fund_short}）", s_inv)]
     curves += [
-        (f"年利 {r:.0%}", rules.optimum(d, replace(cfg.investment, annual_return=r))[0])
+        (f"年利 {_return_label(r)}", rules.optimum(d, replace(cfg.investment, annual_return=r))[0])
         for r in cfg.sensitivity_annual_returns
     ]
     curves.append(("運用しない", s_opt))
     plot.optimal_start_by_return(rules, fig_dir, d, curves)
     plot.optimal_total(rules, fig_dir, "fig_invest_optimal_total", d, t_inv, fixed_starts(rules), cfg.investment)
 
-    values = page_values(rules, d, s_opt, t_opt) | invest_values(cfg, d, t_opt)
+    values = page_values(cfg, d, s_opt, t_opt) | invest_values(cfg, d, t_opt)
     render(cfg.template, values, cfg.site_dir / "index.html")
 
     print(f"jump: analytic {months_to_age_label(rules.jump_death_age())}, discrete {months_to_age_label(jump_disc)}")

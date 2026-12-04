@@ -14,8 +14,14 @@ class Config:
     return_as_of: str
     return_source_url: str
     sensitivity_annual_returns: list[float]
+    capital_gains_tax_breakdown: str
     death_age_min: int
     death_age_max: int
+    table_death_ages: list[int]
+    example_death_ages: list[int]
+    crossing_horizon_age: int
+    threshold_search_max_return: float
+    threshold_tolerance: float
     site_dir: Path
     template: Path
     font_family: str
@@ -32,8 +38,14 @@ def load(path: str | Path) -> Config:
         return_as_of=inv["return_as_of"],
         return_source_url=inv["return_source_url"],
         sensitivity_annual_returns=inv["sensitivity_annual_returns"],
+        capital_gains_tax_breakdown=inv["capital_gains_tax_breakdown"],
         death_age_min=raw["analysis"]["death_age_min"],
         death_age_max=raw["analysis"]["death_age_max"],
+        table_death_ages=raw["analysis"]["table_death_ages"],
+        example_death_ages=raw["analysis"]["example_death_ages"],
+        crossing_horizon_age=raw["analysis"]["crossing_horizon_age"],
+        threshold_search_max_return=raw["analysis"]["threshold_search_max_return"],
+        threshold_tolerance=raw["analysis"]["threshold_tolerance"],
         site_dir=Path(raw["output"]["site_dir"]),
         template=Path(raw["output"]["template"]),
         font_family=raw["plot"]["font_family"],

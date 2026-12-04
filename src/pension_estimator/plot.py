@@ -82,7 +82,7 @@ def total_vs_start(rules: PensionRules, out: Path, death_ages_m: list[float]) ->
     fig, ax = plt.subplots(figsize=(6.4, 3.8))
     shades = plt.cm.Blues(np.linspace(0.4, 0.95, len(death_ages_m)))
     for d, c in zip(death_ages_m, shades):
-        t = rules.total(s, d) / MAN
+        t = rules.total(s, d, SPEND) / MAN
         early, late = s <= rules.normal_m, s > rules.normal_m
         ax.plot(s[early] / MONTHS, t[early], color=c, lw=2)
         ax.plot(s[late] / MONTHS, t[late], color=c, lw=2)
@@ -193,7 +193,7 @@ def optimal_total(
     d: np.ndarray,
     t_opt: np.ndarray,
     fixed_starts: list[int],
-    inv: Investment = SPEND,
+    inv: Investment,
 ) -> None:
     invested = inv != SPEND
     fig, ax = plt.subplots(figsize=(6.4, 4.0))

@@ -122,7 +122,7 @@
   <img src="figures/fig_invest_optimal_start.svg" alt="運用する場合の、死亡年齢と最適受給開始年齢の関係（利回り別）">
   <figcaption><b>図3　全て運用する場合：死亡年齢 \(d\) ごとの、最も得な受給開始年齢 \(s^*(d)\)。</b>
   青の太線が {{ReturnPct}}%（{{FundName}}の実績）で、{{InvestStartCaption}}
-  破線は感度分析として利回りを {{SensitivityList}} に下げた場合と、運用しない場合（図1と同じ）です。利回りが高いほど最適開始は早くなります。</figcaption>
+  破線は感度分析として利回りを {{SensitivityList}} にした場合と、運用しない場合（図1と同じ）です。利回りが高いほど最適開始は早くなります。</figcaption>
 </figure>
 
 <figure>
@@ -286,10 +286,15 @@ r(s)\, q^{-s} \le r(s_0)\, q^{-s_0}
 R \ \ge\ R_0 = \exp\!\Bigl(12 \max_{s \in S,\, s > s_0} \frac{\ln r(s) - \ln r(s_0)}{s - s_0}\Bigr) - 1 = {{ChordThresholdPct}}\%
 \label{eq:threshold}
 \end{equation}
-<p>です。参考までに、\eqref{eq:chord} を隣り合う開始年齢どうしに課した「どの開始年齢でも1ヶ月遅らせると損」になる条件は、\(1 + R \ge 1 + 12\ell\)（{{MinDeferralMonths}}ヶ月の繰下げ待機で +{{LateRate}}%×12）から \(R \ge {{NeighbourThresholdPct}}\%\) です。</p>
-<p>\eqref{eq:threshold} は寿命に上限を置かない条件なので、寿命の範囲を {{EarliestAge}}〜{{DeathAgeMax}}歳に限ると、もう少し低い利回りでも{{EarliestAge}}歳開始が常に最適になります。
+<p>です。参考までに、\eqref{eq:chord} を隣り合う開始年齢どうしに課した「どの開始年齢でも1ヶ月遅らせると損」になる条件は、隣り合う開始年齢 \(s_j < s_{j+1}\) の弦の傾きの最大値から</p>
+\begin{equation}
+R \ \ge\ \exp\!\Bigl(12 \max_j \frac{\ln r(s_{j+1}) - \ln r(s_j)}{s_{j+1} - s_j}\Bigr) - 1 = {{NeighbourThresholdPct}}\%
+\label{eq:neighbour}
+\end{equation}
+<p>です。最も急な弦は {{NeighbourFrom}} と {{NeighbourTo}} の間です。</p>
+<p>\eqref{eq:threshold} は寿命に上限を置かない条件なので、寿命の範囲を {{DeathAgeFirst}}〜{{DeathAgeMax}}歳に限ると、もう少し低い利回りでも{{EarliestAge}}歳開始が常に最適になります。
 税を含めると \eqref{eq:net} は \(V = (1-\tau)\,G + \tau\,T\) で、長生きほど繰下げが有利な元本 \(T\) \eqref{eq:total} の比重が増えるため、必要な利回りはわずかに上がります（\(d \to \infty\) の条件は \eqref{eq:threshold} のまま）。
-死亡年齢 {{EarliestAge}}〜{{DeathAgeMax}}歳の範囲を年率0.1%刻みで全探索すると、全ての死亡年齢で{{EarliestAge}}歳開始が最適になる最小の利回りは、税なしで {{FiniteThresholdNoTaxPct}}%、税率 {{TaxPct}}% で {{FiniteThresholdPct}}% です。
+死亡年齢 {{DeathAgeFirst}}〜{{DeathAgeMax}}歳の各月で全探索し、利回りを二分探索すると、全ての死亡年齢で{{EarliestAge}}歳開始が最適になる最小の利回りは、税なしで {{FiniteThresholdNoTax}}、税率 {{TaxPct}}% で {{FiniteThreshold}} です。
 {{InvestThresholdVerdict}}</p>
 
 <!-- ============================================================ -->
@@ -343,7 +348,7 @@ d_{\mathrm{BE}}(s_1, s_2) = \frac{r(s_2)\, s_2 - r(s_1)\, s_1}{r(s_2) - r(s_1)}
   <li>年金そのものにかかる所得税・住民税、社会保険料、加給年金、在職老齢年金による支給停止、遺族年金は含みません。</li>
   <li>年金は開始年齢に達した月の翌月分から死亡月の分まで毎月同額を受け取るものとし、偶数月の2ヶ月分まとめ払いは区別しません。</li>
   <li>運用する場合、受け取った月にすぐ全額を投資し、途中で取り崩さず、死亡時に全額売却するものとします。利回りは毎年一定とし、値動きの変動は考えません。</li>
-  <li>運用利回りは基準価額ベースの実績で、信託報酬はすでに差し引かれています。課税は NISA ではない課税口座（特定口座）の譲渡益課税 {{TaxPct}}%（所得税15%＋復興特別所得税0.315%＋住民税5%）のみで、相続税は考えません。</li>
+  <li>運用利回りは基準価額ベースの実績で、信託報酬はすでに差し引かれています。課税は NISA ではない課税口座（特定口座）の譲渡益課税 {{TaxPct}}%（{{TaxBreakdown}}）<a href="#ref-tax">[8]</a>のみで、相続税は考えません。</li>
   <li>実際の判断では、何歳まで生きるかが事前に分からないこと、手元資金の必要性、健康状態なども重要です。この資料は「死亡年齢が分かっていたら」という仮定のもとでの比較です。</li>
 </ul>
 

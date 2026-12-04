@@ -27,11 +27,12 @@ class Investment:
         return (1 + self.annual_return) ** (1 / MONTHS)
 
     def balance_factor(self, n: np.ndarray) -> np.ndarray:
-        """After-tax balance after n monthly payments of 1 yen (eq. FV and tax in the doc)."""
+        """After-tax balance after n monthly payments of 1 yen (doc eqs. eq:gross and eq:net)."""
         n = np.maximum(np.asarray(n, dtype=float), 0)
         q = self.monthly_growth
         gross = n if q == 1 else (q**n - 1) / (q - 1)
-        return gross - self.capital_gains_tax_rate * (gross - n)
+        # Only a gain is taxed; a loss on sale gets no refund.
+        return gross - self.capital_gains_tax_rate * np.maximum(gross - n, 0)
 
 
 SPEND = Investment()
@@ -72,12 +73,12 @@ class PensionRules:
         dm = s - self.normal_m
         return np.where(dm < 0, 1 + self.early_reduction_per_month * dm, 1 + self.late_increase_per_month * dm)
 
-    def total(self, s: np.ndarray, d: np.ndarray, inv: Investment = SPEND) -> np.ndarray:
+    def total(self, s: np.ndarray, d: np.ndarray, inv: Investment) -> np.ndarray:
         """Value at death [yen] of the payments for the months from s up to death d."""
         s, d = np.asarray(s, dtype=float), np.asarray(d, dtype=float)
         return self.monthly_yen * self.rate(s) * inv.balance_factor(d - s)
 
-    def optimum(self, d: np.ndarray, inv: Investment = SPEND) -> tuple[np.ndarray, np.ndarray]:
+    def optimum(self, d: np.ndarray, inv: Investment) -> tuple[np.ndarray, np.ndarray]:
         """Best start age s*(d) [months] and the total T*(d) it yields.
 
         Ties go to the earliest start. Where nothing can be received
@@ -115,11 +116,14 @@ class PensionRules:
         chord = (log_r[1:] - log_r[0]) / (s[1:] - s[0])
         return float(np.exp(MONTHS * chord.max()) - 1)
 
-    def deferral_never_pays_return(self) -> float:
-        """Annual return above which every later start loses to every earlier one: steepest neighbour chord."""
+    def deferral_never_pays(self) -> tuple[float, int, int]:
+        """Annual return above which every later start loses to every earlier one, and the
+        neighbouring pair of starts (months) whose chord of ln r is the steepest and sets it."""
         s = self.feasible_starts()
         log_r = np.log(self.rate(s))
-        return float(np.exp(MONTHS * (np.diff(log_r) / np.diff(s)).max()) - 1)
+        slopes = np.diff(log_r) / np.diff(s)
+        j = int(slopes.argmax())
+        return float(np.exp(MONTHS * slopes[j]) - 1), int(s[j]), int(s[j + 1])
 
     # Closed-form results of the continuous relaxation (doc section "解析解").
 

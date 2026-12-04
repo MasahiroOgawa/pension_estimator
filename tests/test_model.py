@@ -4,11 +4,11 @@ import numpy as np
 import pytest
 
 from pension_estimator.config import load
-from pension_estimator.model import MONTHS, Investment
+from pension_estimator.model import MONTHS, SPEND, Investment
 
 RULES = load(Path(__file__).parents[1] / "config/default.toml").rules
 D = np.arange(61 * MONTHS, 100 * MONTHS + 1)
-S_OPT, T_OPT = RULES.optimum(D)
+S_OPT, T_OPT = RULES.optimum(D, SPEND)
 
 
 def test_feasible_starts_skip_short_deferral():
@@ -47,24 +47,22 @@ def test_interior_optimum_matches_stationary_point():
 
 
 def test_optimum_dominates_every_fixed_start():
-    totals = RULES.total(RULES.feasible_starts()[None, :], D[:, None])
+    totals = RULES.total(RULES.feasible_starts()[None, :], D[:, None], SPEND)
     assert np.all(T_OPT >= totals.max(axis=1) - 1e-9)
 
 
 def test_optimum_does_not_depend_on_amount():
     from dataclasses import replace
 
-    s2, _ = replace(RULES, annual_amount_yen=RULES.annual_amount_yen * 3).optimum(D)
+    s2, _ = replace(RULES, annual_amount_yen=RULES.annual_amount_yen * 3).optimum(D, SPEND)
     assert np.array_equal(S_OPT, s2)
-
-
-CFG = load(Path(__file__).parents[1] / "config/default.toml")
-INV = CFG.investment
 
 
 def test_zero_return_reproduces_spending():
     s = RULES.feasible_starts()
-    assert np.allclose(RULES.total(s[None, :], D[:, None], Investment(0.0, 0.3)), RULES.total(s[None, :], D[:, None]))
+    assert np.allclose(
+        RULES.total(s[None, :], D[:, None], Investment(0.0, 0.3)), RULES.total(s[None, :], D[:, None], SPEND)
+    )
 
 
 def test_balance_factor_matches_month_by_month_compounding():
@@ -91,9 +89,24 @@ def test_chord_threshold_is_asymptotically_exact():
 
 
 def test_neighbour_threshold_is_one_year_of_deferral():
-    assert RULES.deferral_never_pays_return() == pytest.approx(12 * RULES.late_increase_per_month)
+    # With the default rules the steepest neighbour chord is the deferral gap: (1+R)^(m/12) = 1 + m*l.
+    rate, s_from, s_to = RULES.deferral_never_pays()
+    m = RULES.min_deferral_months
+    assert (s_from, s_to) == (RULES.normal_m, RULES.normal_m + m)
+    assert rate == pytest.approx((1 + m * RULES.late_increase_per_month) ** (MONTHS / m) - 1)
 
 
-def test_configured_fund_return_makes_earliest_start_optimal():
-    s_opt, _ = RULES.optimum(D, INV)
+def test_high_return_makes_earliest_start_optimal_everywhere():
+    s_opt, _ = RULES.optimum(D, Investment(0.17, 0.20315))
     assert np.all(s_opt == RULES.earliest_start_age * MONTHS)
+
+
+def test_low_return_still_favours_deferral_for_long_lives():
+    s_opt, _ = RULES.optimum(D, Investment(0.03, 0.20315))
+    assert s_opt[0] == RULES.earliest_start_age * MONTHS
+    assert s_opt[-1] > RULES.normal_m
+
+
+def test_loss_is_not_taxed():
+    n = 120
+    assert Investment(-0.02, 0.20315).balance_factor(n) == pytest.approx(Investment(-0.02, 0.0).balance_factor(n))
