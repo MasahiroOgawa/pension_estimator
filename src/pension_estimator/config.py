@@ -1,13 +1,17 @@
+import math
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
-from .model import Investment, PensionRules
+from .model import MONTHS, Investment, PensionRules
 
 
 @dataclass(frozen=True)
 class Config:
     rules: PensionRules
+    profile: str
+    basic_annual_yen: float
+    employee_monthly_yen: float
     investment: Investment
     fund: str
     fund_short: str
@@ -33,6 +37,17 @@ class Config:
 def load(path: str | Path) -> Config:
     raw = tomllib.loads(Path(path).read_text(encoding="utf-8"))
     inv = raw["investment"]
+    pension = dict(raw["pension"])
+    if "annual_amount_yen" in pension:
+        raise ValueError(
+            f"{path}: pension.annual_amount_yen is replaced by profile, basic_annual_yen and employee_monthly_yen"
+        )
+    profile = pension.pop("profile")
+    basic, employee = pension.pop("basic_annual_yen"), pension.pop("employee_monthly_yen")
+    if not (isinstance(basic, int | float) and isinstance(employee, int | float)):
+        raise TypeError(f"{path}: pension.basic_annual_yen and pension.employee_monthly_yen must be numbers")
+    if not (math.isfinite(basic) and math.isfinite(employee) and basic > 0 and employee >= 0):
+        raise ValueError(f"{path}: pension.basic_annual_yen must be > 0 and pension.employee_monthly_yen >= 0")
     for key, r in [("annual_return", inv["annual_return"])] + [
         ("sensitivity_annual_returns", r) for r in inv["sensitivity_annual_returns"]
     ]:
@@ -43,7 +58,10 @@ def load(path: str | Path) -> Config:
     if not 0 <= inv["capital_gains_tax_rate"] < 1:
         raise ValueError(f"{path}: investment.capital_gains_tax_rate must be in [0, 1)")
     return Config(
-        rules=PensionRules(**raw["pension"]),
+        rules=PensionRules(annual_amount_yen=basic + MONTHS * employee, **pension),
+        profile=profile,
+        basic_annual_yen=basic,
+        employee_monthly_yen=employee,
         investment=Investment(inv["annual_return"], inv["capital_gains_tax_rate"]),
         fund=inv["fund"],
         fund_short=inv["fund_short"],
